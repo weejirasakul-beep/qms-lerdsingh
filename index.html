@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QMS - Lerd Singh Pharmaceutical</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --primary: #1a3a6c;
+  --primary-light: #2563b0;
+  --accent: #0ea5e9;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --info: #7c3aed;
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --text: #1e293b;
+  --text-light: #64748b;
+  --border: #e2e8f0;
+  --sidebar-w: 260px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Sarabun','Segoe UI',sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+a { text-decoration:none; color:inherit; }
+
+/* SIDEBAR */
+#sidebar {
+  position:fixed; top:0; left:0; width:var(--sidebar-w); height:100vh;
+  background:var(--primary); color:#fff; overflow-y:auto; z-index:100;
+  display:flex; flex-direction:column;
+}
+#sidebar-header {
+  padding:20px 16px 16px; border-bottom:1px solid rgba(255,255,255,0.1);
+}
+#sidebar-header .logo { font-size:18px; font-weight:700; line-height:1.3; }
+#sidebar-header .sub { font-size:11px; color:rgba(255,255,255,0.6); margin-top:4px; }
+#sidebar-header .version { font-size:10px; background:var(--accent); border-radius:4px; padding:1px 6px; display:inline-block; margin-top:6px; }
+.nav-section { padding:12px 0 4px 16px; font-size:10px; color:rgba(255,255,255,0.4); text-transform:uppercase; letter-spacing:1px; }
+.nav-item {
+  display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer;
+  transition:background 0.15s; font-size:13.5px; border-left:3px solid transparent;
+}
+.nav-item:hover { background:rgba(255,255,255,0.08); }
+.nav-item.active { background:rgba(255,255,255,0.15); border-left-color:var(--accent); font-weight:600; }
+.nav-item .icon { font-size:16px; width:20px; text-align:center; flex-shrink:0; }
+.nav-badge { margin-left:auto; background:var(--danger); border-radius:10px; padding:1px 7px; font-size:10px; font-weight:700; }
+
+/* TOPBAR */
+#topbar {
+  position:fixed; top:0; left:var(--sidebar-w); right:0; height:60px;
+  background:#fff; border-bottom:1px solid var(--border); display:flex;
+  align-items:center; padding:0 24px; gap:16px; z-index:99;
+  box-shadow:0 1px 4px rgba(0,0,0,0.06);
+}
+#page-title { font-size:18px; font-weight:700; flex:1; }
+.topbar-btn {
+  padding:6px 14px; border-radius:6px; cursor:pointer; font-size:13px;
+  border:1px solid var(--border); background:#fff; font-family:inherit;
+}
+.topbar-btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.sync-status { font-size:12px; color:var(--text-light); display:flex; align-items:center; gap:5px; }
+.dot { width:8px; height:8px; border-radius:50%; background:#ccc; }
+.dot.connected { background:var(--success); }
+
+/* MAIN */
+#main { margin-left:var(--sidebar-w); margin-top:60px; padding:24px; min-height:calc(100vh - 60px); }
+
+/* CARDS */
+.card { background:var(--card); border-radius:10px; border:1px solid var(--border); padding:20px; }
+.card-title { font-size:15px; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+
+/* KPI GRID */
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+.kpi-card {
+  background:var(--card); border-radius:10px; padding:16px 20px; border:1px solid var(--border);
+  border-left:4px solid var(--primary); position:relative; overflow:hidden;
+}
+.kpi-card.danger { border-left-color:var(--danger); }
+.kpi-card.warning { border-left-color:var(--warning); }
+.kpi-card.success { border-left-color:var(--success); }
+.kpi-card.info { border-left-color:var(--info); }
+.kpi-num { font-size:32px; font-weight:800; line-height:1; }
+.kpi-label { font-size:12px; color:var(--text-light); margin-top:4px; }
+.kpi-sub { font-size:11px; color:var(--text-light); margin-top:8px; }
+.kpi-icon { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:32px; opacity:0.1; }
+
+/* TABLE */
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { background:#f8fafc; padding:10px 12px; text-align:left; font-weight:600; color:var(--text-light); border-bottom:2px solid var(--border); white-space:nowrap; }
+td { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+tr:hover td { background:#f8fafc; }
+.badge {
+  display:inline-block; padding:2px 10px; border-radius:20px; font-size:11px; font-weight:600;
+}
+.badge-open { background:#fee2e2; color:#dc2626; }
+.badge-inprogress { background:#fef9c3; color:#ca8a04; }
+.badge-pending { background:#e0f2fe; color:#0284c7; }
+.badge-closed { background:#dcfce7; color:#16a34a; }
+.badge-overdue { background:#fce7f3; color:#be185d; }
+.badge-critical { background:#fee2e2; color:#dc2626; }
+.badge-major { background:#ffedd5; color:#ea580c; }
+.badge-minor { background:#fef9c3; color:#ca8a04; }
+
+/* CHART GRID */
+.chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+.chart-box { background:var(--card); border-radius:10px; padding:16px; border:1px solid var(--border); }
+.chart-box canvas { max-height:220px; }
+
+/* FORM */
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.form-grid.triple { grid-template-columns:1fr 1fr 1fr; }
+.form-group { display:flex; flex-direction:column; gap:5px; }
+.form-group label { font-size:12px; font-weight:600; color:var(--text-light); }
+.form-group input, .form-group select, .form-group textarea {
+  padding:8px 10px; border:1px solid var(--border); border-radius:6px;
+  font-family:inherit; font-size:13px; color:var(--text); background:#fff;
+}
+.form-group textarea { resize:vertical; min-height:80px; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(14,165,233,0.1);
+}
+.form-full { grid-column:1/-1; }
+
+/* MODAL */
+.modal-overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4);
+  z-index:200; align-items:center; justify-content:center;
+}
+.modal-overlay.show { display:flex; }
+.modal {
+  background:#fff; border-radius:12px; width:700px; max-width:95vw;
+  max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.2);
+}
+.modal-header {
+  padding:20px 24px 16px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:#fff;
+}
+.modal-header h3 { font-size:16px; font-weight:700; }
+.modal-close { cursor:pointer; font-size:20px; color:var(--text-light); background:none; border:none; }
+.modal-body { padding:20px 24px; }
+.modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+
+/* TABS */
+.tabs { display:flex; gap:0; border-bottom:2px solid var(--border); margin-bottom:20px; }
+.tab { padding:10px 18px; cursor:pointer; font-size:13px; color:var(--text-light); border-bottom:2px solid transparent; margin-bottom:-2px; }
+.tab.active { color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
+
+/* FILTERS */
+.filter-bar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+.filter-bar input, .filter-bar select {
+  padding:7px 10px; border:1px solid var(--border); border-radius:6px;
+  font-size:13px; font-family:inherit;
+}
+.filter-bar input { flex:1; min-width:200px; }
+.btn { padding:7px 16px; border-radius:6px; cursor:pointer; font-size:13px; font-family:inherit; border:none; font-weight:500; }
+.btn-primary { background:var(--primary); color:#fff; }
+.btn-secondary { background:var(--bg); color:var(--text); border:1px solid var(--border); }
+.btn-danger { background:var(--danger); color:#fff; }
+.btn-success { background:var(--success); color:#fff; }
+.btn-sm { padding:4px 10px; font-size:12px; }
+
+/* RISK MATRIX */
+.risk-matrix { display:grid; grid-template-columns:repeat(6,1fr); gap:2px; max-width:400px; }
+.risk-cell { padding:10px 6px; text-align:center; font-size:11px; font-weight:700; border-radius:3px; }
+
+/* TIMELINE */
+.timeline { display:flex; flex-direction:column; gap:12px; }
+.tl-item { display:flex; gap:12px; }
+.tl-dot { width:10px; height:10px; border-radius:50%; background:var(--primary); margin-top:5px; flex-shrink:0; }
+.tl-content { flex:1; }
+.tl-time { font-size:11px; color:var(--text-light); }
+
+/* SECTIONS */
+.section { display:none; }
+.section.active { display:block; }
+
+/* ALERT */
+.alert { padding:12px 16px; border-radius:8px; margin-bottom:16px; font-size:13px; }
+.alert-info { background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+.alert-warning { background:#fef9c3; color:#92400e; border:1px solid #fde68a; }
+.alert-success { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; }
+
+/* CONFIG PANEL */
+#config-panel { padding:12px 16px; background:#1e3a5f; font-size:12px; }
+#config-panel input {
+  width:100%; padding:6px 10px; border-radius:4px; border:1px solid rgba(255,255,255,0.2);
+  background:rgba(255,255,255,0.1); color:#fff; font-size:12px; margin-top:4px;
+}
+#config-panel label { color:rgba(255,255,255,0.7); }
+.config-save { margin-top:8px; padding:5px 12px; background:var(--accent); color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:12px; }
+
+/* OVERDUE ROW */
+tr.overdue td { background:#fff5f5; }
+
+/* ID FIELD */
+.id-field {
+  font-family:'Courier New',monospace; font-weight:700; letter-spacing:0.5px;
+  background:#f0f9ff; border-color:var(--accent) !important;
+  color:var(--primary);
+}
+.id-hint {
+  font-size:10px; font-weight:400; color:var(--accent);
+  background:#e0f2fe; padding:1px 5px; border-radius:4px; margin-left:4px;
+}
+
+/* MASTER DATA */
+.md-item {
+  display:flex; align-items:center; gap:8px; padding:7px 0;
+  border-bottom:1px solid var(--border); font-size:13px;
+  transition:background 0.1s; border-radius:4px;
+}
+.md-item:hover { background:#f8fafc; }
+.md-item:hover .md-actions { opacity:1; }
+.md-item-icon { font-size:15px; flex-shrink:0; }
+.md-item-text { flex:1; line-height:1.4; }
+.md-item-text.editing { display:none; }
+.md-actions { opacity:0; display:flex; gap:4px; flex-shrink:0; transition:opacity 0.15s; }
+.md-add-row {
+  display:flex; gap:8px; margin-top:14px; padding-top:12px;
+  border-top:2px dashed var(--border);
+}
+.md-add-row input {
+  flex:1; padding:7px 10px; border:1px solid var(--border);
+  border-radius:6px; font-size:13px; font-family:inherit;
+}
+.md-add-row input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(14,165,233,0.1); }
+.md-empty { color:var(--text-light); font-size:12px; padding:12px 0; text-align:center; }
+
+/* DOCUMENT UPLOAD */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: 12px; padding: 36px 20px;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: #f8fafc;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: #f0f9ff; }
+.drop-zone input[type=file] { display: none; }
+.drop-icon { font-size: 44px; margin-bottom: 10px; }
+.spinner {
+  width: 46px; height: 46px;
+  border: 4px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.8s linear infinite; margin: 20px auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-result-card {
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+}
+.ai-result-header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ai-fields { margin-top: 10px; }
+.ai-field-row {
+  display: flex; gap: 8px; padding: 5px 0;
+  border-bottom: 1px solid var(--border); font-size: 12px;
+}
+.ai-field-key { color: var(--text-light); min-width: 110px; font-weight: 500; }
+.ai-field-val { color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <div class="logo">💊 Lerd Singh<br>Pharmaceutical</div>
+    <div class="sub">Quality Management System</div>
+    <span class="version">PIC/S PE 009-17</span>
+  </div>
+
+  <div id="config-panel">
+    <label>Supabase URL</label>
+    <input type="text" id="supabase-url" placeholder="https://xxxx.supabase.co">
+    <label style="margin-top:8px;display:block">Supabase Anon Key</label>
+    <input type="password" id="supabase-anon-key" placeholder="eyJhbGciOi...">
+    <label style="margin-top:8px;display:block">Claude API Key (AI วิเคราะห์เอกสาร)</label>
+    <input type="password" id="claude-api-key" placeholder="sk-ant-...">
+    <button class="config-save" onclick="saveConfig()">💾 บันทึก</button>
+  </div>
+
+  <nav style="flex:1;padding-bottom:20px;">
+    <div class="nav-section">ภาพรวม</div>
+    <div class="nav-item active" onclick="showSection('dashboard')">
+      <span class="icon">📊</span> Dashboard / ภาพรวม
+    </div>
+
+    <div class="nav-section">Quality Events</div>
+    <div class="nav-item" onclick="showSection('events')">
+      <span class="icon">⚠️</span> Quality Events <span class="nav-badge" id="badge-events">0</span>
+    </div>
+    <div class="nav-item" onclick="showSection('capa')">
+      <span class="icon">🔧</span> CAPA <span class="nav-badge" id="badge-capa">0</span>
+    </div>
+    <div class="nav-item" onclick="showSection('changecontrol')">
+      <span class="icon">🔄</span> Change Control
+    </div>
+    <div class="nav-item" onclick="showSection('drugrecall')">
+      <span class="icon">🚨</span> Drug Recall
+    </div>
+
+    <div class="nav-section">เครื่องจักรและการรับรอง</div>
+    <div class="nav-item" onclick="showSection('equipment')">
+      <span class="icon">⚗️</span> Calibration / Validation <span class="nav-badge" id="badge-equip">0</span>
+    </div>
+
+    <div class="nav-section">ระบบจัดการความเสี่ยง</div>
+    <div class="nav-item" onclick="showSection('risk')">
+      <span class="icon">📋</span> Risk Register (QRM)
+    </div>
+
+    <div class="nav-section">ระบบและการตรวจสอบ</div>
+    <div class="nav-item" onclick="showSection('audittrail')">
+      <span class="icon">📜</span> Audit Trail
+    </div>
+    <div class="nav-item" onclick="showSection('masterdata')">
+      <span class="icon">⚙️</span> Master Data
+    </div>
+  </nav>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div id="page-title">📊 Dashboard / ภาพรวม</div>
+  <div class="sync-status"><div class="dot" id="sync-dot"></div><span id="sync-text">ไม่ได้เชื่อมต่อ</span></div>
+  <button class="topbar-btn" onclick="syncData()">🔄 Sync</button>
+  <button class="topbar-btn" onclick="openUploadModal()" title="นำเข้าเอกสาร Word ด้วย AI">📤 นำเข้าเอกสาร</button>
+  <button class="topbar-btn primary" id="add-btn" onclick="openAddModal()">+ เพิ่มรายการ</button>
+</div>
+
+<!-- MAIN CONTENT -->
+<div id="main">
+
+<!-- ========== DASHBOARD ========== -->
+<div id="sec-dashboard" class="section active">
+  <div class="kpi-grid" id="kpi-grid"></div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="card-title">📈 Quality Events รายเดือน</div>
+      <canvas id="chart-events-monthly"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="card-title">🍩 สัดส่วน Event ตามประเภท</div>
+      <canvas id="chart-events-type"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="card-title">📊 สถานะ CAPA</div>
+      <canvas id="chart-capa-status"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="card-title">⚗️ Calibration/Validation Due (รายเดือน)</div>
+      <canvas id="chart-equip-due"></canvas>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div class="card">
+      <div class="card-title">🔴 รายการที่ต้องดำเนินการด่วน</div>
+      <div id="urgent-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📜 กิจกรรมล่าสุด</div>
+      <div class="timeline" id="recent-activity"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== QUALITY EVENTS ========== -->
+<div id="sec-events" class="section">
+  <div class="tabs">
+    <div class="tab active" onclick="filterEventType('all',this)">ทั้งหมด</div>
+    <div class="tab" onclick="filterEventType('Deviation',this)">Deviation</div>
+    <div class="tab" onclick="filterEventType('OOS',this)">OOS</div>
+    <div class="tab" onclick="filterEventType('Complaint',this)">Complaint</div>
+    <div class="tab" onclick="filterEventType('Return',this)">การรับคืน</div>
+    <div class="tab" onclick="filterEventType('ADR',this)">เฝ้าระวังยา</div>
+  </div>
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหา Event ID, รายละเอียด..." oninput="filterEvents(this.value)">
+    <select onchange="filterEventStatus(this.value)">
+      <option value="">-- สถานะทั้งหมด --</option>
+      <option>Open</option><option>Under Investigation</option>
+      <option>Pending CAPA</option><option>Closed</option>
+    </select>
+    <select onchange="filterEventRisk(this.value)">
+      <option value="">-- ระดับความเสี่ยง --</option>
+      <option>Critical</option><option>Major</option><option>Minor</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-events">
+      <thead><tr>
+        <th>Event ID</th><th>ประเภท</th><th>วันที่แจ้ง</th><th>รายละเอียด</th>
+        <th>ผู้แจ้ง</th><th>แผนก</th><th>ระดับ</th><th>สถานะ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-events"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== CAPA ========== -->
+<div id="sec-capa" class="section">
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหา CAPA ID, สาเหตุ..." oninput="filterCapa(this.value)">
+    <select onchange="filterCapaStatus(this.value)">
+      <option value="">-- สถานะทั้งหมด --</option>
+      <option>Open</option><option>In Progress</option>
+      <option>Pending EC</option><option>Closed</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-capa">
+      <thead><tr>
+        <th>CAPA ID</th><th>อ้างอิง Event</th><th>สาเหตุราก</th>
+        <th>การแก้ไข</th><th>ผู้รับผิดชอบ</th><th>กำหนดเสร็จ</th>
+        <th>ติดตามผล</th><th>สถานะ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-capa"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== CHANGE CONTROL ========== -->
+<div id="sec-changecontrol" class="section">
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหา CC ID, ชื่อ...">
+    <select><option value="">-- สถานะทั้งหมด --</option>
+      <option>Draft</option><option>Pending QA</option><option>Approved</option>
+      <option>Implemented</option><option>Closed</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-cc">
+      <thead><tr>
+        <th>CC ID</th><th>หัวข้อ</th><th>รายละเอียด</th><th>อ้างอิง CAPA</th>
+        <th>ผลกระทบ</th><th>ผู้ขอ</th><th>วันที่ขอ</th>
+        <th>สถานะการอนุมัติ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-cc"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== DRUG RECALL ========== -->
+<div id="sec-drugrecall" class="section">
+  <div class="alert alert-warning">⚠️ <b>กระบวนการฉุกเฉิน:</b> การเรียกเก็บยาคืนต้องแจ้ง อย. ภายใน 24 ชั่วโมงหลังพบปัญหา</div>
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหา Recall ID, ชื่อผลิตภัณฑ์...">
+    <select><option value="">-- สถานะ --</option>
+      <option>Initiated</option><option>In Progress</option><option>Completed</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-recall">
+      <thead><tr>
+        <th>Recall ID</th><th>ชื่อผลิตภัณฑ์</th><th>Batch No.</th><th>สาเหตุ</th>
+        <th>ระดับ</th><th>แจ้ง อย.</th><th>ปริมาณที่เรียกคืน</th><th>สถานะ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-recall"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== EQUIPMENT & VALIDATION ========== -->
+<div id="sec-equipment" class="section">
+  <div class="tabs">
+    <div class="tab active" onclick="filterEquipType('all',this)">ทั้งหมด</div>
+    <div class="tab" onclick="filterEquipType('Calibration',this)">Calibration / สอบเทียบ</div>
+    <div class="tab" onclick="filterEquipType('Qualification',this)">Qualification (IQ/OQ/PQ)</div>
+    <div class="tab" onclick="filterEquipType('Validation',this)">Validation</div>
+  </div>
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหาชื่อเครื่องมือ...">
+    <select onchange="filterEquipStatus(this.value)">
+      <option value="">-- สถานะ --</option>
+      <option>Active</option><option>Overdue</option><option>In Progress</option><option>Scheduled</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-equip">
+      <thead><tr>
+        <th>Task ID</th><th>ประเภท</th><th>ชื่อเครื่องมือ/กระบวนการ</th>
+        <th>หน่วยงานผู้รับผิดชอบ</th><th>วันที่ทำล่าสุด</th>
+        <th>วันที่ต้องทำถัดไป</th><th>ความถี่</th><th>สถานะ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-equip"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== RISK REGISTER ========== -->
+<div id="sec-risk" class="section">
+  <div style="display:grid;grid-template-columns:1fr auto;gap:16px;margin-bottom:16px;align-items:start;">
+    <div class="card" style="flex:1;">
+      <div class="card-title">🗺️ Risk Matrix (FMEA)</div>
+      <div id="risk-matrix-visual"></div>
+    </div>
+    <div class="card" style="min-width:200px;">
+      <div class="card-title">สรุปความเสี่ยง</div>
+      <div id="risk-summary"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-risk">
+      <thead><tr>
+        <th>Risk ID</th><th>กระบวนการ</th><th>อันตราย/ความเสี่ยง</th>
+        <th>S</th><th>O</th><th>D</th><th>RPN</th><th>ระดับ</th>
+        <th>มาตรการลดความเสี่ยง</th><th>สถานะ</th><th>การดำเนินการ</th>
+      </tr></thead>
+      <tbody id="tbody-risk"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== AUDIT TRAIL ========== -->
+<div id="sec-audittrail" class="section">
+  <div class="alert alert-info">📋 <b>Audit Trail</b> บันทึกตาม ALCOA+ - ทุกการเปลี่ยนแปลงถูกบันทึกโดยอัตโนมัติ</div>
+  <div class="filter-bar">
+    <input type="text" placeholder="🔍 ค้นหา User, Record ID...">
+    <input type="date" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;">
+    <input type="date" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;">
+    <select><option value="">-- ประเภทการกระทำ --</option>
+      <option>CREATE</option><option>UPDATE</option><option>DELETE</option><option>LOGIN</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="tbl-audit">
+      <thead><tr>
+        <th>เวลา</th><th>ผู้ใช้งาน</th><th>ประเภท</th>
+        <th>Record ID</th><th>Module</th><th>ค่าเดิม</th><th>ค่าใหม่</th>
+      </tr></thead>
+      <tbody id="tbody-audit"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ========== MASTER DATA ========== -->
+<div id="sec-masterdata" class="section">
+  <div class="alert alert-info" style="margin-bottom:16px">
+    ⚙️ <b>Master Data</b> — ข้อมูลพื้นฐานที่ใช้ใน Dropdown ของทุก Module &nbsp;|&nbsp; การเปลี่ยนแปลงจะมีผลทันทีและซิงค์ไปยัง Supabase โดยอัตโนมัติ
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>👤 รายชื่อพนักงาน</span>
+        <span id="count-employees" style="font-size:11px;color:var(--text-light);font-weight:400"></span>
+      </div>
+      <div id="md-employees"></div>
+      <div class="md-add-row">
+        <input type="text" id="inp-employees" placeholder="ชื่อพนักงานใหม่ เช่น ภก.สมหมาย ดีมาก" onkeydown="if(event.key==='Enter')mdAdd('employees')">
+        <button class="btn btn-primary btn-sm" onclick="mdAdd('employees')">+ เพิ่ม</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>🏭 แผนก</span>
+        <span id="count-departments" style="font-size:11px;color:var(--text-light);font-weight:400"></span>
+      </div>
+      <div id="md-depts"></div>
+      <div class="md-add-row">
+        <input type="text" id="inp-departments" placeholder="ชื่อแผนกใหม่ เช่น Microbiology" onkeydown="if(event.key==='Enter')mdAdd('departments')">
+        <button class="btn btn-primary btn-sm" onclick="mdAdd('departments')">+ เพิ่ม</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>💊 รายการผลิตภัณฑ์</span>
+        <span id="count-products" style="font-size:11px;color:var(--text-light);font-weight:400"></span>
+      </div>
+      <div id="md-products"></div>
+      <div class="md-add-row">
+        <input type="text" id="inp-products" placeholder="ชื่อผลิตภัณฑ์ใหม่ เช่น Amlodipine 5mg Tab" onkeydown="if(event.key==='Enter')mdAdd('products')">
+        <button class="btn btn-primary btn-sm" onclick="mdAdd('products')">+ เพิ่ม</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>⚗️ รายการเครื่องมือ / ระบบ</span>
+        <span id="count-equipment" style="font-size:11px;color:var(--text-light);font-weight:400"></span>
+      </div>
+      <div id="md-equipment"></div>
+      <div class="md-add-row">
+        <input type="text" id="inp-equipment" placeholder="ชื่อเครื่องมือ เช่น GC System #001" onkeydown="if(event.key==='Enter')mdAdd('equipment')">
+        <button class="btn btn-primary btn-sm" onclick="mdAdd('equipment')">+ เพิ่ม</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal แก้ไข Master Data -->
+<div class="modal-overlay" id="modal-md-edit">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <h3 id="md-edit-title">✏️ แก้ไขรายการ</h3>
+      <button class="modal-close" onclick="closeModal('modal-md-edit')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label id="md-edit-label">ชื่อ</label>
+        <input type="text" id="md-edit-input" style="font-size:15px;padding:10px 12px">
+      </div>
+      <input type="hidden" id="md-edit-category">
+      <input type="hidden" id="md-edit-index">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-md-edit')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="mdSaveEdit()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- ========== MODALS ========== -->
+
+<!-- Add Event Modal -->
+<div class="modal-overlay" id="modal-event">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>➕ เพิ่ม Quality Event ใหม่</h3>
+      <button class="modal-close" onclick="closeModal('modal-event')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Event ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-ev-id" class="id-field" placeholder="เช่น QE-2024-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>ประเภท Event *</label>
+          <select id="f-ev-type">
+            <option>Deviation</option><option>OOS</option><option>Complaint</option>
+            <option>Return</option><option>ADR</option>
+          </select>
+        </div>
+        <div class="form-group"><label>วันที่แจ้ง *</label><input type="date" id="f-ev-date"></div>
+        <div class="form-group"><label>ผู้แจ้ง *</label><select id="f-ev-reporter"></select></div>
+        <div class="form-group"><label>แผนก *</label><select id="f-ev-dept"></select></div>
+        <div class="form-group"><label>ผลิตภัณฑ์ที่เกี่ยวข้อง</label><select id="f-ev-product"><option value="">-- ไม่ระบุ --</option></select></div>
+        <div class="form-group"><label>Batch No.</label><input id="f-ev-batch" placeholder="เช่น 240101"></div>
+        <div class="form-group"><label>ระดับความเสี่ยง *</label>
+          <select id="f-ev-risk">
+            <option>Minor</option><option>Major</option><option>Critical</option>
+          </select>
+        </div>
+        <div class="form-group form-full"><label>รายละเอียดเหตุการณ์ *</label><textarea id="f-ev-desc" rows="3" placeholder="อธิบายเหตุการณ์ที่เกิดขึ้น..."></textarea></div>
+        <div class="form-group form-full"><label>การดำเนินการเบื้องต้น</label><textarea id="f-ev-action" rows="2" placeholder="การดำเนินการที่ทำไปแล้ว..."></textarea></div>
+        <div class="form-group"><label>สถานะ</label>
+          <select id="f-ev-status">
+            <option>Open</option><option>Under Investigation</option>
+            <option>Pending CAPA</option><option>Closed</option>
+          </select>
+        </div>
+        <div class="form-group"><label>ต้องการ CAPA?</label>
+          <select id="f-ev-need-capa"><option>ไม่</option><option>ใช่</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-event')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveEvent()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add CAPA Modal -->
+<div class="modal-overlay" id="modal-capa">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔧 เพิ่ม CAPA ใหม่</h3>
+      <button class="modal-close" onclick="closeModal('modal-capa')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>CAPA ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-capa-id" class="id-field" placeholder="เช่น CAPA-2024-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>อ้างอิง Event ID</label><select id="f-capa-ref"></select></div>
+        <div class="form-group form-full"><label>สาเหตุรากเหง้า (Root Cause) *</label><textarea id="f-capa-root" rows="2" placeholder="วิธีวิเคราะห์ เช่น 5-Why, Fishbone..."></textarea></div>
+        <div class="form-group form-full"><label>การแก้ไขเฉพาะหน้า (Correction / Immediate Action)</label><textarea id="f-capa-immediate" rows="2" placeholder="การดำเนินการแก้ไขทันที เช่น แยก Batch ออก, หยุดกระบวนการ, กักกันสินค้า..."></textarea></div>
+        <div class="form-group form-full"><label>การแก้ไข (Corrective Action) *</label><textarea id="f-capa-corr" rows="2"></textarea></div>
+        <div class="form-group form-full"><label>การป้องกัน (Preventive Action)</label><textarea id="f-capa-prev" rows="2"></textarea></div>
+        <div class="form-group"><label>ผู้รับผิดชอบ *</label><select id="f-capa-owner"></select></div>
+        <div class="form-group"><label>กำหนดเสร็จ *</label><input type="date" id="f-capa-due"></div>
+        <div class="form-group"><label>วันติดตามผล</label><input type="date" id="f-capa-ec-date"></div>
+        <div class="form-group"><label>สถานะ</label>
+          <select id="f-capa-status"><option>Open</option><option>In Progress</option><option>Pending EC</option><option>Closed</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-capa')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveCAPA()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add CC Modal -->
+<div class="modal-overlay" id="modal-cc">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔄 เพิ่ม Change Control ใหม่</h3>
+      <button class="modal-close" onclick="closeModal('modal-cc')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>CC ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-cc-id" class="id-field" placeholder="เช่น CC-2024-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>อ้างอิง CAPA ID</label><select id="f-cc-ref"><option value="">-- ไม่มี --</option></select></div>
+        <div class="form-group form-full"><label>หัวข้อการเปลี่ยนแปลง *</label><input id="f-cc-title" placeholder="เช่น เปลี่ยนวัตถุดิบ API ผู้ผลิต"></div>
+        <div class="form-group form-full"><label>รายละเอียด *</label><textarea id="f-cc-desc" rows="2"></textarea></div>
+        <div class="form-group form-full"><label>การประเมินผลกระทบ</label><textarea id="f-cc-impact" rows="2" placeholder="ผลกระทบต่อ: Regulatory, Validation, Document, Product Quality..."></textarea></div>
+        <div class="form-group"><label>ผู้ขอเปลี่ยน *</label><select id="f-cc-requester"></select></div>
+        <div class="form-group"><label>วันที่ขอ *</label><input type="date" id="f-cc-date"></div>
+        <div class="form-group"><label>สถานะการอนุมัติ</label>
+          <select id="f-cc-status"><option>Draft</option><option>Pending QA</option><option>Approved</option><option>Implemented</option><option>Closed</option></select>
+        </div>
+        <div class="form-group"><label>ผู้อนุมัติ QA</label><select id="f-cc-approver"></select></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-cc')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveCC()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Equipment Modal -->
+<div class="modal-overlay" id="modal-equip">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⚗️ เพิ่ม Calibration / Validation / Qualification</h3>
+      <button class="modal-close" onclick="closeModal('modal-equip')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Task ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-eq-id" class="id-field" placeholder="เช่น EQ-2024-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>ประเภท *</label>
+          <select id="f-eq-type">
+            <option>Calibration</option><option>Qualification - IQ</option>
+            <option>Qualification - OQ</option><option>Qualification - PQ</option>
+            <option>Process Validation</option><option>Cleaning Validation</option>
+            <option>Computer System Validation</option>
+          </select>
+        </div>
+        <div class="form-group form-full"><label>ชื่อเครื่องมือ / กระบวนการ *</label><input id="f-eq-name" placeholder="เช่น HPLC System #001, Autoclave A1"></div>
+        <div class="form-group"><label>หน่วยงานผู้รับผิดชอบ</label><select id="f-eq-dept"></select></div>
+        <div class="form-group"><label>ผู้รับผิดชอบ</label><select id="f-eq-owner"></select></div>
+        <div class="form-group"><label>วันที่ทำล่าสุด</label><input type="date" id="f-eq-last"></div>
+        <div class="form-group"><label>วันที่ต้องทำถัดไป *</label><input type="date" id="f-eq-next"></div>
+        <div class="form-group"><label>ความถี่</label>
+          <select id="f-eq-freq"><option>ทุก 6 เดือน</option><option>ทุกปี</option><option>ทุก 3 ปี</option><option>ตามที่กำหนด</option></select>
+        </div>
+        <div class="form-group"><label>สถานะ</label>
+          <select id="f-eq-status"><option>Active</option><option>Scheduled</option><option>In Progress</option><option>Overdue</option></select>
+        </div>
+        <div class="form-group form-full"><label>หมายเหตุ</label><textarea id="f-eq-note" rows="2"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-equip')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveEquip()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Recall Modal -->
+<div class="modal-overlay" id="modal-recall">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🚨 เพิ่มการเรียกเก็บยาคืน</h3>
+      <button class="modal-close" onclick="closeModal('modal-recall')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Recall ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-rc-id" class="id-field" placeholder="เช่น RC-2024-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>วันที่เริ่มดำเนินการ *</label><input type="date" id="f-rc-date"></div>
+        <div class="form-group"><label>ชื่อผลิตภัณฑ์ *</label><select id="f-rc-product"></select></div>
+        <div class="form-group"><label>Batch No. *</label><input id="f-rc-batch" placeholder="เช่น 240101A"></div>
+        <div class="form-group form-full"><label>สาเหตุ *</label><textarea id="f-rc-reason" rows="2"></textarea></div>
+        <div class="form-group"><label>ระดับการเรียกคืน</label>
+          <select id="f-rc-class"><option>Class I (Critical)</option><option>Class II (Major)</option><option>Class III (Minor)</option></select>
+        </div>
+        <div class="form-group"><label>แจ้ง อย. แล้ว?</label>
+          <select id="f-rc-fda"><option>ยังไม่แจ้ง</option><option>แจ้งแล้ว</option></select>
+        </div>
+        <div class="form-group"><label>วันที่แจ้ง อย.</label><input type="date" id="f-rc-fda-date"></div>
+        <div class="form-group"><label>ปริมาณที่เรียกคืน (หน่วย)</label><input type="number" id="f-rc-qty"></div>
+        <div class="form-group"><label>สถานะ</label>
+          <select id="f-rc-status"><option>Initiated</option><option>In Progress</option><option>Completed</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-recall')">ยกเลิก</button>
+      <button class="btn btn-danger" onclick="saveRecall()">🚨 บันทึกการเรียกคืน</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Risk Modal -->
+<div class="modal-overlay" id="modal-risk">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 เพิ่มความเสี่ยงใหม่ (QRM)</h3>
+      <button class="modal-close" onclick="closeModal('modal-risk')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Risk ID <span class="id-hint">✏️ แก้ไขได้</span></label><input id="f-rs-id" class="id-field" placeholder="เช่น RISK-001" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="form-group"><label>กระบวนการ</label><input id="f-rs-process" placeholder="เช่น การผสมยา, การบรรจุ"></div>
+        <div class="form-group form-full"><label>ความเสี่ยง/อันตราย *</label><input id="f-rs-hazard" placeholder="อธิบายความเสี่ยงที่อาจเกิดขึ้น"></div>
+        <div class="form-group">
+          <label>Severity (S) *<br><span style="font-size:10px;font-weight:400;color:var(--text-light)">2=Minor / 4=Major / 6=Critical</span></label>
+          <select id="f-rs-s" onchange="calcRPN()" style="font-size:15px;font-weight:600;text-align:center">
+            <option value="">-- เลือก --</option>
+            <option value="2">2 — Minor</option>
+            <option value="4">4 — Major</option>
+            <option value="6">6 — Critical</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Occurrence (O) *<br><span style="font-size:10px;font-weight:400;color:var(--text-light)">2=Rare / 4=Occasional / 6=Frequent</span></label>
+          <select id="f-rs-o" onchange="calcRPN()" style="font-size:15px;font-weight:600;text-align:center">
+            <option value="">-- เลือก --</option>
+            <option value="2">2 — Rare</option>
+            <option value="4">4 — Occasional</option>
+            <option value="6">6 — Frequent</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Detection (D) *<br><span style="font-size:10px;font-weight:400;color:var(--text-light)">2=Easily detected / 4=Moderate / 6=Undetectable</span></label>
+          <select id="f-rs-d" onchange="calcRPN()" style="font-size:15px;font-weight:600;text-align:center">
+            <option value="">-- เลือก --</option>
+            <option value="2">2 — Easily detected</option>
+            <option value="4">4 — Moderate</option>
+            <option value="6">6 — Undetectable</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>RPN Score<br><span id="rpn-level-hint" style="font-size:10px;font-weight:600"></span></label>
+          <input id="f-rs-rpn" readonly style="font-weight:800;font-size:22px;text-align:center;border-width:2px">
+        </div>
+        <div class="form-group form-full"><label>มาตรการลดความเสี่ยง *</label><textarea id="f-rs-mitigation" rows="2"></textarea></div>
+        <div class="form-group"><label>ผู้รับผิดชอบ</label><select id="f-rs-owner"></select></div>
+        <div class="form-group"><label>สถานะ</label>
+          <select id="f-rs-status"><option>Open</option><option>In Progress</option><option>Mitigated</option><option>Accepted</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-risk')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveRisk()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail View Modal -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal" style="width:800px;">
+    <div class="modal-header">
+      <h3 id="detail-title">รายละเอียด</h3>
+      <button class="modal-close" onclick="closeModal('modal-detail')">✕</button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+    <div class="modal-footer" id="detail-footer"></div>
+  </div>
+</div>
+
+<!-- Document Upload + AI Modal -->
+<div class="modal-overlay" id="modal-upload">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <h3>📤 นำเข้าเอกสาร Word ด้วย AI</h3>
+      <button class="modal-close" onclick="closeModal('modal-upload')">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Step 1: Upload -->
+      <div id="upload-step-1">
+        <p style="color:var(--text-light);font-size:13px;margin-bottom:14px">อัปโหลดไฟล์ .docx — AI จะจำแนกประเภทเอกสาร QMS และกรอกแบบฟอร์มให้อัตโนมัติ</p>
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('upload-file-input').click()">
+          <div class="drop-icon">📄</div>
+          <div style="font-weight:600;margin-bottom:6px">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</div>
+          <div style="font-size:12px;color:var(--text-light)">รองรับไฟล์ .docx (Word Document)</div>
+          <input type="file" id="upload-file-input" accept=".docx,.doc" onchange="processUploadedFile(this.files[0])">
+        </div>
+        <div id="upload-filename" style="margin-top:10px;font-size:13px;color:var(--primary-light);font-weight:500"></div>
+        <div style="margin-top:12px;padding:10px 12px;background:#fff7ed;border-radius:8px;font-size:12px;border-left:3px solid var(--warning)">
+          💡 <b>Tips:</b> ตั้งค่า Claude API Key ในแถบซ้ายเพื่อเปิดใช้ AI วิเคราะห์ มิฉะนั้นระบบจะใช้ Pattern Matching แทน
+        </div>
+      </div>
+      <!-- Step 2: Analyzing -->
+      <div id="upload-step-2" style="display:none;text-align:center;padding:30px 0">
+        <div class="spinner"></div>
+        <div id="upload-status-text" style="font-weight:600;margin-top:8px;color:var(--primary)">กำลังวิเคราะห์...</div>
+        <div style="font-size:12px;color:var(--text-light);margin-top:4px">กรุณารอสักครู่</div>
+      </div>
+      <!-- Step 3: Results -->
+      <div id="upload-step-3" style="display:none">
+        <p style="font-weight:600;margin-bottom:12px;color:var(--success)">✅ วิเคราะห์สำเร็จ — ตรวจสอบข้อมูลก่อนนำเข้า</p>
+        <div id="upload-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== DATA STORE =====================
+let SUPABASE_URL = localStorage.getItem('qms_supabase_url') || '';
+let SUPABASE_ANON_KEY = localStorage.getItem('qms_supabase_anon_key') || '';
+let CLAUDE_API_KEY = localStorage.getItem('qms_claude_api_key') || '';
+let _supabase = null; // Supabase client instance
+
+function getSupabase() {
+  if (!_supabase && SUPABASE_URL && SUPABASE_ANON_KEY) {
+    _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return _supabase;
+}
+let currentSection = 'dashboard';
+let currentEventTypeFilter = 'all';
+let currentEquipTypeFilter = 'all';
+
+const DB = {
+  events: [],
+  capa: [],
+  changeControl: [],
+  equipment: [],
+  risk: [],
+  recall: [],
+  auditLog: [],
+  masterData: {
+    employees: ['นางสาวสมใจ ใจดี','นายอนันต์ รักดี','นางวิภา สวัสดี','นายธนา ทองดี','ภก.สมชาย เก่งมาก','ภก.ญ.รัตนา งามเลิศ'],
+    departments: ['QA','QC','Production','Warehouse','Engineering','Regulatory Affairs'],
+    products: ['Amoxicillin 500mg Cap','Metformin 500mg Tab','Omeprazole 20mg Cap','Paracetamol 500mg Tab','Atenolol 50mg Tab'],
+    equipment: ['HPLC System #001','HPLC System #002','Karl Fischer #001','Autoclave A1','Autoclave A2','pH Meter #001','Balance #001 (Analytical)','Dissolution Apparatus #001','UV Spectrophotometer #001','Tablet Press #001']
+  }
+};
+
+// ===================== SAMPLE DATA =====================
+function loadSampleData() {
+  const today = new Date();
+  const fmt = d => d.toISOString().split('T')[0];
+  const addDays = (d,n) => { let x=new Date(d); x.setDate(x.getDate()+n); return x; };
+
+  DB.events = [
+    {id:'QE-2024-001',type:'Deviation',date:'2024-01-15',reporter:'นางสาวสมใจ ใจดี',dept:'Production',product:'Amoxicillin 500mg Cap',batch:'240115',risk:'Major',desc:'อุณหภูมิห้องผสมสูงเกินกำหนด 5°C เป็นเวลา 30 นาที',action:'หยุดกระบวนการ ตรวจสอบระบบควบคุมอุณหภูมิ',status:'Pending CAPA',needCapa:'ใช่'},
+    {id:'QE-2024-002',type:'OOS',date:'2024-01-20',reporter:'นายอนันต์ รักดี',dept:'QC',product:'Metformin 500mg Tab',batch:'240120',risk:'Critical',desc:'ผลการทดสอบ Dissolution พบว่าต่ำกว่าข้อกำหนด (Q=72%) ที่ 45 นาที',action:'กักกันสินค้า, เริ่มการสอบสวน OOS',status:'Under Investigation',needCapa:'ใช่'},
+    {id:'QE-2024-003',type:'Complaint',date:'2024-02-03',reporter:'นางวิภา สวัสดี',dept:'QA',product:'Paracetamol 500mg Tab',batch:'240103',risk:'Major',desc:'ลูกค้าแจ้งพบเม็ดยาเปลี่ยนสี และมีกลิ่นผิดปกติ จำนวน 2 เม็ดใน 1 แผง',action:'ขอตัวอย่างคืน เริ่มการสอบสวน',status:'Under Investigation',needCapa:'ใช่'},
+    {id:'QE-2024-004',type:'Return',date:'2024-02-10',reporter:'นายธนา ทองดี',dept:'Warehouse',product:'Atenolol 50mg Tab',batch:'240210',risk:'Minor',desc:'รับคืนผลิตภัณฑ์จากโรงพยาบาล เนื่องจากใกล้หมดอายุ 3 เดือน จำนวน 500 กล่อง',action:'รับคืนและกักกัน รอการประเมิน',status:'Open',needCapa:'ไม่'},
+    {id:'QE-2024-005',type:'ADR',date:'2024-02-15',reporter:'ภก.สมชาย เก่งมาก',dept:'Regulatory Affairs',product:'Omeprazole 20mg Cap',batch:'',risk:'Major',desc:'ได้รับรายงาน ADR จากผู้ป่วย มีอาการผื่นลมพิษ หลังรับประทานยา',action:'ส่งรายงานไปยัง อย. รวบรวมข้อมูลเพิ่มเติม',status:'Open',needCapa:'ใช่'},
+    {id:'QE-2024-006',type:'Deviation',date:'2024-03-01',reporter:'นางสาวสมใจ ใจดี',dept:'Production',product:'Amoxicillin 500mg Cap',batch:'240301',risk:'Minor',desc:'น้ำหนักเม็ดยาเฉลี่ยเกินค่า specification 1.5% ในช่วง 30 นาทีแรก',action:'ปรับ Punch ปัดน้ำหนักได้ตาม spec ภายใน 10 นาที',status:'Closed',needCapa:'ไม่'},
+  ];
+
+  DB.capa = [
+    {id:'CAPA-2024-001',refEvent:'QE-2024-001',rootCause:'ระบบ HVAC Zone C ขัดข้อง Sensor วัดอุณหภูมิเสียและไม่มีการแจ้งเตือน',correction:'หยุดกระบวนการผลิตใน Zone C ทันที และกักกัน Batch ที่ผลิตระหว่าง deviation',corrective:'เปลี่ยน Sensor ใหม่, สอบเทียบระบบ HVAC ทั้งหมด',preventive:'ติดตั้งระบบ Alarm สำรองและกำหนดการตรวจสอบประจำวัน',owner:'นายธนา ทองดี',due:fmt(addDays(today,-5)),ecDate:fmt(addDays(today,25)),status:'Pending EC'},
+    {id:'CAPA-2024-002',refEvent:'QE-2024-002',rootCause:'สูตรตำรับการผลิตใช้สาร Disintegrant เกินกว่า specification กำหนด',correction:'แยก Batch 240215 ออกจากสต็อกทันที และติด Label "QC Hold" รอผลการสอบสวน',corrective:'ทบทวนและแก้ไข Master Formula, ทำ Revalidation',preventive:'เพิ่มขั้นตอน Double-Check ในการชั่งวัตถุดิบ',owner:'ภก.สมชาย เก่งมาก',due:fmt(addDays(today,15)),ecDate:fmt(addDays(today,45)),status:'In Progress'},
+    {id:'CAPA-2024-003',refEvent:'QE-2024-003',rootCause:'สภาวะการเก็บรักษาของ Distributor ไม่เป็นไปตามที่กำหนด (ความชื้นสูง)',correction:'แจ้ง Distributor หยุดจ่ายสินค้าและระงับการขายทันที',corrective:'เรียกคืนสินค้า Batch 240103 ทั้งหมด',preventive:'ปรับปรุง Packaging ให้ทนความชื้น, ตรวจสอบ Distributor Chain',owner:'ภก.ญ.รัตนา งามเลิศ',due:fmt(addDays(today,30)),ecDate:fmt(addDays(today,60)),status:'Open'},
+  ];
+
+  DB.changeControl = [
+    {id:'CC-2024-001',refCapa:'CAPA-2024-001',title:'เปลี่ยน Sensor ระบบ HVAC Zone C',desc:'เปลี่ยน Temperature Sensor รุ่น TH-200 เป็น TH-300 และติดตั้งระบบ Alarm',impact:'Regulatory: ไม่กระทบ, Validation: ต้อง Re-qualify HVAC Zone C',requester:'นายธนา ทองดี',date:'2024-02-01',status:'Approved',approver:'ภก.ญ.รัตนา งามเลิศ'},
+    {id:'CC-2024-002',refCapa:'CAPA-2024-002',title:'แก้ไข Master Formula Metformin 500mg',desc:'ลด Disintegrant จาก 5% เป็น 3.5% ตาม development study',impact:'Regulatory: ต้องยื่นแก้ไขทะเบียน, Validation: Process Revalidation',requester:'ภก.สมชาย เก่งมาก',date:'2024-02-20',status:'Pending QA',approver:''},
+    {id:'CC-2024-003',refCapa:'',title:'เปลี่ยนผู้ผลิต Packaging วัสดุ Blister Foil',desc:'เปลี่ยนจาก Supplier A เป็น Supplier B ที่ผ่านการ Qualify แล้ว',impact:'Regulatory: ต้องแจ้ง อย., Validation: ต้อง Package Validation',requester:'นางวิภา สวัสดี',date:'2024-03-01',status:'Draft',approver:''},
+  ];
+
+  DB.equipment = [
+    {id:'EQ-2024-001',type:'Calibration',name:'HPLC System #001',dept:'QC',owner:'นายอนันต์ รักดี',lastDone:'2024-01-10',nextDue:fmt(addDays(today,-10)),freq:'ทุก 6 เดือน',status:'Overdue',note:'ต้องสอบเทียบโดยผู้เชี่ยวชาญภายนอก'},
+    {id:'EQ-2024-002',type:'Calibration',name:'pH Meter #001',dept:'QC',owner:'นายอนันต์ รักดี',lastDone:'2024-03-01',nextDue:fmt(addDays(today,5)),freq:'ทุก 6 เดือน',status:'Active',note:''},
+    {id:'EQ-2024-003',type:'Qualification - PQ',name:'Autoclave A1',dept:'Production',owner:'นายธนา ทองดี',lastDone:'2023-06-15',nextDue:fmt(addDays(today,20)),freq:'ทุกปี',status:'Scheduled',note:''},
+    {id:'EQ-2024-004',type:'Process Validation',name:'Tablet Compression - Amoxicillin',dept:'Production',owner:'ภก.สมชาย เก่งมาก',lastDone:'2022-01-01',nextDue:fmt(addDays(today,60)),freq:'ทุก 3 ปี',status:'Active',note:'ต้อง Re-validation หากมีการเปลี่ยน Master Formula'},
+    {id:'EQ-2024-005',type:'Calibration',name:'Balance #001 (Analytical)',dept:'QC',owner:'นายอนันต์ รักดี',lastDone:'2024-02-01',nextDue:fmt(addDays(today,-3)),freq:'ทุก 6 เดือน',status:'Overdue',note:''},
+    {id:'EQ-2024-006',type:'Cleaning Validation',name:'Tablet Press #001',dept:'Production',owner:'นางสาวสมใจ ใจดี',lastDone:'2023-12-01',nextDue:fmt(addDays(today,45)),freq:'ทุกปี',status:'Active',note:''},
+  ];
+
+  // Scale: S/O/D = 2 (Low), 4 (Medium), 6 (High)
+  // RPN: Low ≤32 | Medium 33-96 | High ≥97
+  DB.risk = [
+    {id:'RISK-001',process:'การผสมยา',hazard:'การปนเปื้อนข้ามผลิตภัณฑ์ (Cross-contamination)',s:6,o:4,d:6,rpn:144,mitigation:'ทำความสะอาดตามขั้นตอน Cleaning Validation, Dedicated equipment',owner:'ภก.สมชาย เก่งมาก',status:'Mitigated'},
+    {id:'RISK-002',process:'การบรรจุ',hazard:'ฉลากผิดพลาด (Labelling error)',s:6,o:4,d:4,rpn:96,mitigation:'ระบบ Line Clearance, Reconciliation, ตรวจสอบ 100% โดย QA',owner:'นางวิภา สวัสดี',status:'Mitigated'},
+    {id:'RISK-003',process:'การจัดเก็บ',hazard:'อุณหภูมิและความชื้นเกินกำหนด',s:6,o:6,d:4,rpn:144,mitigation:'ระบบ Environmental Monitoring, Alarm, Back-up Chiller',owner:'นายธนา ทองดี',status:'In Progress'},
+    {id:'RISK-004',process:'การทดสอบ',hazard:'ผล OOS เกิดจาก Analyst Error',s:4,o:6,d:4,rpn:96,mitigation:'Training, Retest Procedure, Blind Sample Test',owner:'นายอนันต์ รักดี',status:'Open'},
+    {id:'RISK-005',process:'การจัดซื้อ',hazard:'วัตถุดิบจากผู้ผลิตที่ไม่ได้ Qualify',s:6,o:2,d:2,rpn:24,mitigation:'Approved Vendor List, Qualification ผู้ผลิต',owner:'นางวิภา สวัสดี',status:'Mitigated'},
+  ];
+
+  DB.recall = [
+    {id:'RC-2024-001',product:'Metformin 500mg Tab',batch:'231015',reason:'ผล Dissolution ต่ำกว่าข้อกำหนด (OOS Investigation)',classLevel:'Class II (Major)',fdaNotified:'แจ้งแล้ว',fdaDate:'2024-01-22',qty:5000,status:'In Progress'},
+  ];
+
+  DB.auditLog = [
+    {time:'2024-03-15 09:32:11',user:'qa.ratana@lerdsing.com',action:'CREATE',recordId:'QE-2024-006',module:'Quality Events',oldVal:'-',newVal:'Status: Open'},
+    {time:'2024-03-14 14:55:03',user:'prod.somsri@lerdsing.com',action:'UPDATE',recordId:'CAPA-2024-001',module:'CAPA',oldVal:'Status: In Progress',newVal:'Status: Pending EC'},
+    {time:'2024-03-13 10:10:44',user:'qa.ratana@lerdsing.com',action:'UPDATE',recordId:'CC-2024-001',module:'Change Control',oldVal:'Status: Pending QA',newVal:'Status: Approved'},
+    {time:'2024-03-12 08:30:00',user:'system@lerdsing.com',action:'UPDATE',recordId:'EQ-2024-001',module:'Equipment',oldVal:'Status: Active',newVal:'Status: Overdue'},
+  ];
+}
+
+// ===================== NAVIGATION =====================
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  event.currentTarget && event.currentTarget.classList.add('active');
+  currentSection = name;
+
+  const titles = {
+    dashboard:'📊 Dashboard / ภาพรวม',
+    events:'⚠️ Quality Events',
+    capa:'🔧 CAPA - การแก้ไขและป้องกัน',
+    changecontrol:'🔄 Change Control',
+    drugrecall:'🚨 Drug Recall - การเรียกเก็บยาคืน',
+    equipment:'⚗️ Calibration / Validation / Qualification',
+    risk:'📋 Risk Register (QRM)',
+    audittrail:'📜 Audit Trail',
+    masterdata:'⚙️ Master Data'
+  };
+  document.getElementById('page-title').textContent = titles[name] || name;
+
+  const addLabels = {
+    events:'+ เพิ่ม Quality Event',
+    capa:'+ เพิ่ม CAPA',
+    changecontrol:'+ เพิ่ม Change Control',
+    drugrecall:'+ เรียกเก็บยาคืน',
+    equipment:'+ เพิ่มรายการ Cal/Val',
+    risk:'+ เพิ่มความเสี่ยง',
+    dashboard: null, audittrail: null, masterdata: null  // masterdata: Add แบบ inline ใน card
+  };
+  const btn = document.getElementById('add-btn');
+  if (addLabels[name]) { btn.style.display=''; btn.textContent=addLabels[name]; }
+  else btn.style.display='none';
+
+  renderCurrentSection();
+}
+
+function openAddModal() {
+  const modals = {events:'modal-event',capa:'modal-capa',changecontrol:'modal-cc',equipment:'modal-equip',drugrecall:'modal-recall',risk:'modal-risk'};
+  const m = modals[currentSection];
+  if (m) openModal(m);
+}
+
+// ===================== RENDER =====================
+function renderCurrentSection() {
+  if (currentSection==='dashboard') renderDashboard();
+  else if (currentSection==='events') renderEvents();
+  else if (currentSection==='capa') renderCapa();
+  else if (currentSection==='changecontrol') renderCC();
+  else if (currentSection==='equipment') renderEquip();
+  else if (currentSection==='risk') renderRisk();
+  else if (currentSection==='drugrecall') renderRecall();
+  else if (currentSection==='audittrail') renderAudit();
+  else if (currentSection==='masterdata') renderMasterData();
+}
+
+function statusBadge(s) {
+  const map = {
+    'Open':'badge-open','Closed':'badge-closed','Under Investigation':'badge-inprogress',
+    'Pending CAPA':'badge-pending','In Progress':'badge-inprogress','Pending EC':'badge-pending',
+    'Draft':'badge-inprogress','Pending QA':'badge-pending','Approved':'badge-closed',
+    'Implemented':'badge-closed','Active':'badge-closed','Overdue':'badge-overdue',
+    'Scheduled':'badge-pending','Initiated':'badge-open','Completed':'badge-closed',
+    'Mitigated':'badge-closed','Accepted':'badge-closed',
+  };
+  return `<span class="badge ${map[s]||'badge-pending'}">${s}</span>`;
+}
+function riskBadge(r) {
+  const map = {'Critical':'badge-critical','Major':'badge-major','Minor':'badge-minor'};
+  return `<span class="badge ${map[r]||''}">${r}</span>`;
+}
+
+// DASHBOARD
+function renderDashboard() {
+  const openEvents = DB.events.filter(e=>e.status!=='Closed').length;
+  const openCapa = DB.capa.filter(c=>c.status!=='Closed').length;
+  const overdueCapa = DB.capa.filter(c=>c.status!=='Closed'&&new Date(c.due)<new Date()).length;
+  const overdueEquip = DB.equipment.filter(e=>e.status==='Overdue').length;
+  const openRecall = DB.recall.filter(r=>r.status!=='Completed').length;
+  const openRisk = DB.risk.filter(r=>r.status==='Open'||r.status==='In Progress').length;
+
+  document.getElementById('badge-events').textContent = openEvents;
+  document.getElementById('badge-capa').textContent = openCapa;
+  document.getElementById('badge-equip').textContent = overdueEquip;
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card warning"><div class="kpi-num">${openEvents}</div><div class="kpi-label">Quality Events (เปิด)</div><div class="kpi-icon">⚠️</div></div>
+    <div class="kpi-card danger"><div class="kpi-num">${overdueCapa}</div><div class="kpi-label">CAPA เกินกำหนด</div><div class="kpi-icon">🔧</div></div>
+    <div class="kpi-card ${openCapa>0?'warning':'success'}"><div class="kpi-num">${openCapa}</div><div class="kpi-label">CAPA ที่เปิดอยู่</div><div class="kpi-icon">📋</div></div>
+    <div class="kpi-card ${overdueEquip>0?'danger':'success'}"><div class="kpi-num">${overdueEquip}</div><div class="kpi-label">Cal/Val เกินกำหนด</div><div class="kpi-icon">⚗️</div></div>
+    <div class="kpi-card ${openRecall>0?'danger':'success'}"><div class="kpi-num">${openRecall}</div><div class="kpi-label">Drug Recall (เปิด)</div><div class="kpi-icon">🚨</div></div>
+    <div class="kpi-card info"><div class="kpi-num">${openRisk}</div><div class="kpi-label">ความเสี่ยงที่ติดตาม</div><div class="kpi-icon">📊</div></div>
+  `;
+
+  // Charts
+  setTimeout(()=>{
+    // Monthly events
+    const ctx1 = document.getElementById('chart-events-monthly');
+    if(ctx1._chart) ctx1._chart.destroy();
+    ctx1._chart = new Chart(ctx1, {type:'bar',data:{
+      labels:['ต.ค.','พ.ย.','ธ.ค.','ม.ค.','ก.พ.','มี.ค.'],
+      datasets:[
+        {label:'Deviation',data:[2,1,3,2,1,2],backgroundColor:'#60a5fa'},
+        {label:'OOS',data:[0,1,0,1,0,0],backgroundColor:'#f87171'},
+        {label:'Complaint',data:[1,0,1,0,1,0],backgroundColor:'#fb923c'},
+      ]
+    },options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{x:{stacked:true},y:{stacked:true}}}});
+
+    // Events by type
+    const typeCounts = {};
+    DB.events.forEach(e=>{ typeCounts[e.type]=(typeCounts[e.type]||0)+1; });
+    const ctx2 = document.getElementById('chart-events-type');
+    if(ctx2._chart) ctx2._chart.destroy();
+    ctx2._chart = new Chart(ctx2, {type:'doughnut',data:{
+      labels:Object.keys(typeCounts),
+      datasets:[{data:Object.values(typeCounts),backgroundColor:['#60a5fa','#f87171','#fb923c','#a78bfa','#34d399']}]
+    },options:{responsive:true,plugins:{legend:{position:'bottom'}}}});
+
+    // CAPA status
+    const capaStatus = {Open:0,'In Progress':0,'Pending EC':0,Closed:0};
+    DB.capa.forEach(c=>{ capaStatus[c.status]=(capaStatus[c.status]||0)+1; });
+    const ctx3 = document.getElementById('chart-capa-status');
+    if(ctx3._chart) ctx3._chart.destroy();
+    ctx3._chart = new Chart(ctx3, {type:'bar',data:{
+      labels:Object.keys(capaStatus),
+      datasets:[{label:'CAPA',data:Object.values(capaStatus),backgroundColor:['#f87171','#fb923c','#60a5fa','#34d399']}]
+    },options:{responsive:true,plugins:{legend:{display:false}}}});
+
+    // Equipment due
+    const ctx4 = document.getElementById('chart-equip-due');
+    if(ctx4._chart) ctx4._chart.destroy();
+    ctx4._chart = new Chart(ctx4, {type:'bar',data:{
+      labels:['เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.'],
+      datasets:[
+        {label:'Calibration',data:[2,1,0,1,2,0],backgroundColor:'#60a5fa'},
+        {label:'Validation',data:[1,0,1,0,0,1],backgroundColor:'#34d399'},
+      ]
+    },options:{responsive:true,plugins:{legend:{position:'bottom'}},scales:{x:{stacked:true},y:{stacked:true}}}});
+  },100);
+
+  // Urgent list
+  const urgent = [
+    ...DB.capa.filter(c=>c.status!=='Closed'&&new Date(c.due)<new Date()).map(c=>({icon:'🔧',text:`CAPA ${c.id} เกินกำหนด (${c.due})`,color:'var(--danger)'})),
+    ...DB.equipment.filter(e=>e.status==='Overdue').map(e=>({icon:'⚗️',text:`${e.name} - ${e.type} เกินกำหนด (${e.nextDue})`,color:'var(--danger)'})),
+    ...DB.events.filter(e=>e.status!=='Closed'&&e.risk==='Critical').map(e=>({icon:'⚠️',text:`${e.id} - Critical Event ยังไม่ปิด`,color:'var(--warning)'})),
+  ];
+  document.getElementById('urgent-list').innerHTML = urgent.length ? urgent.map(u=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span>${u.icon}</span>
+      <span style="flex:1;font-size:13px;color:${u.color};font-weight:500">${u.text}</span>
+    </div>`).join('') : '<div style="color:var(--success);padding:12px 0;font-size:13px;">✅ ไม่มีรายการด่วน</div>';
+
+  // Recent activity
+  document.getElementById('recent-activity').innerHTML = DB.auditLog.slice(0,5).map(a=>`
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div style="font-size:13px;font-weight:500">${a.action} - ${a.recordId}</div>
+        <div class="tl-time">${a.user} · ${a.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+// EVENTS
+function renderEvents(filter='', statusFilter='', riskFilter='') {
+  let data = DB.events;
+  if (currentEventTypeFilter!=='all') data = data.filter(e=>e.type===currentEventTypeFilter);
+  if (filter) data = data.filter(e=>e.id.toLowerCase().includes(filter)||e.desc.toLowerCase().includes(filter));
+  if (statusFilter) data = data.filter(e=>e.status===statusFilter);
+  if (riskFilter) data = data.filter(e=>e.risk===riskFilter);
+  document.getElementById('tbody-events').innerHTML = data.map(e=>`
+    <tr>
+      <td><b>${e.id}</b></td>
+      <td>${e.type}</td>
+      <td>${e.date}</td>
+      <td style="max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${e.desc}">${e.desc}</td>
+      <td>${e.reporter}</td>
+      <td>${e.dept}</td>
+      <td>${riskBadge(e.risk)}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="viewEvent('${e.id}')">ดูรายละเอียด</button>
+        ${e.needCapa==='ใช่'&&!DB.capa.find(c=>c.refEvent===e.id)?`<button class="btn btn-primary btn-sm" onclick="createCapaFromEvent('${e.id}')">+ CAPA</button>`:''}
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('events','${e.id}',renderEvents)" title="ลบรายการ">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterEventType(type, el) {
+  currentEventTypeFilter = type;
+  document.querySelectorAll('#sec-events .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderEvents();
+}
+function filterEvents(v) { renderEvents(v.toLowerCase()); }
+function filterEventStatus(v) { renderEvents('', v); }
+function filterEventRisk(v) { renderEvents('', '', v); }
+
+// CAPA
+function renderCapa(filter='', statusFilter='') {
+  let data = DB.capa;
+  const today = new Date();
+  if (filter) data = data.filter(c=>c.id.toLowerCase().includes(filter)||c.rootCause.toLowerCase().includes(filter));
+  if (statusFilter) data = data.filter(c=>c.status===statusFilter);
+  document.getElementById('tbody-capa').innerHTML = data.map(c=>{
+    const isOverdue = c.status!=='Closed' && new Date(c.due) < today;
+    return `<tr class="${isOverdue?'overdue':''}">
+      <td><b>${c.id}</b></td>
+      <td><a href="#" onclick="viewEvent('${c.refEvent}')" style="color:var(--primary-light)">${c.refEvent}</a></td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${c.rootCause}">${c.rootCause}</td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${c.corrective}">${c.corrective}</td>
+      <td>${c.owner}</td>
+      <td style="color:${isOverdue?'var(--danger)':'inherit'};font-weight:${isOverdue?700:400}">${c.due}${isOverdue?' 🔴':''}</td>
+      <td>${c.ecDate}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick="viewCapa('${c.id}')">ดูรายละเอียด</button>
+      ${!DB.changeControl.find(cc=>cc.refCapa===c.id)?`<button class="btn btn-secondary btn-sm" onclick="createCCFromCapa('${c.id}')">+ CC</button>`:''}
+      <button class="btn btn-danger btn-sm" onclick="deleteRecord('capa','${c.id}',renderCapa)" title="ลบรายการ">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function filterCapa(v) { renderCapa(v.toLowerCase()); }
+function filterCapaStatus(v) { renderCapa('', v); }
+
+// CHANGE CONTROL
+function renderCC() {
+  document.getElementById('tbody-cc').innerHTML = DB.changeControl.map(c=>`
+    <tr>
+      <td><b>${c.id}</b></td>
+      <td style="max-width:200px">${c.title}</td>
+      <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.desc}</td>
+      <td>${c.refCapa||'-'}</td>
+      <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.impact}</td>
+      <td>${c.requester}</td>
+      <td>${c.date}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="viewCC('${c.id}')">ดูรายละเอียด</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('changeControl','${c.id}',renderCC)" title="ลบรายการ">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+// EQUIPMENT
+function renderEquip(filter='', statusFilter='') {
+  let data = DB.equipment;
+  if (currentEquipTypeFilter!=='all') data = data.filter(e=>e.type.startsWith(currentEquipTypeFilter));
+  if (statusFilter) data = data.filter(e=>e.status===statusFilter);
+  document.getElementById('tbody-equip').innerHTML = data.map(e=>`
+    <tr class="${e.status==='Overdue'?'overdue':''}">
+      <td><b>${e.id}</b></td>
+      <td>${e.type}</td>
+      <td>${e.name}</td>
+      <td>${e.dept}</td>
+      <td>${e.lastDone||'-'}</td>
+      <td style="color:${e.status==='Overdue'?'var(--danger)':'inherit'};font-weight:${e.status==='Overdue'?700:400}">${e.nextDue}${e.status==='Overdue'?' 🔴':''}</td>
+      <td>${e.freq}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="viewEquip('${e.id}')">ดูรายละเอียด</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('equipment','${e.id}',renderEquip)" title="ลบรายการ">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+function filterEquipType(type, el) {
+  currentEquipTypeFilter = type;
+  document.querySelectorAll('#sec-equipment .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderEquip();
+}
+function filterEquipStatus(v) { renderEquip('', v); }
+
+// RPN level helper — Low ≤32, Medium 33-96, High ≥97
+function getRpnLevel(rpn) {
+  if (rpn >= 97) return 'High';
+  if (rpn >= 33) return 'Medium';
+  return 'Low';
+}
+function rpnBadge(rpn) {
+  const level = getRpnLevel(rpn);
+  const cls = level==='High'?'badge-critical':level==='Medium'?'badge-major':'badge-minor';
+  return `<span class="badge ${cls}">${level}</span>`;
+}
+
+// RISK
+function renderRisk() {
+  const high = DB.risk.filter(r=>getRpnLevel(r.rpn)==='High').length;
+  const med  = DB.risk.filter(r=>getRpnLevel(r.rpn)==='Medium').length;
+  const low  = DB.risk.filter(r=>getRpnLevel(r.rpn)==='Low').length;
+  document.getElementById('risk-summary').innerHTML = `
+    <div style="margin-bottom:10px;padding:8px;background:#fee2e2;border-radius:6px">
+      <span class="badge badge-critical">🔴 High RPN (≥97)</span><br>
+      <b style="font-size:22px">${high}</b> <span style="font-size:12px;color:var(--text-light)">รายการ</span>
+    </div>
+    <div style="margin-bottom:10px;padding:8px;background:#fef9c3;border-radius:6px">
+      <span class="badge badge-major">🟡 Medium RPN (33–96)</span><br>
+      <b style="font-size:22px">${med}</b> <span style="font-size:12px;color:var(--text-light)">รายการ</span>
+    </div>
+    <div style="margin-bottom:10px;padding:8px;background:#dcfce7;border-radius:6px">
+      <span class="badge badge-minor">🟢 Low RPN (≤32)</span><br>
+      <b style="font-size:22px">${low}</b> <span style="font-size:12px;color:var(--text-light)">รายการ</span>
+    </div>
+    <hr style="margin:10px 0">
+    <div style="font-size:11px;color:var(--text-light);line-height:1.7">
+      RPN = S × O × D<br>
+      S: 2=Minor / 4=Major / 6=Critical<br>
+      O: 2=Rare / 4=Occasional / 6=Frequent<br>
+      D: 2=Detectable / 4=Moderate / 6=Undetectable
+    </div>
+  `;
+  document.getElementById('tbody-risk').innerHTML = DB.risk.map(r=>{
+    const level = getRpnLevel(r.rpn);
+    const rpnColor = level==='High'?'var(--danger)':level==='Medium'?'var(--warning)':'var(--success)';
+    return `<tr>
+      <td><b>${r.id}</b></td>
+      <td>${r.process}</td>
+      <td>${r.hazard}</td>
+      <td style="text-align:center;font-weight:600">${r.s}</td>
+      <td style="text-align:center;font-weight:600">${r.o}</td>
+      <td style="text-align:center;font-weight:600">${r.d}</td>
+      <td style="text-align:center;font-weight:800;color:${rpnColor};font-size:15px">${r.rpn}</td>
+      <td>${rpnBadge(r.rpn)}</td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${r.mitigation}">${r.mitigation}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteRecord('risk','${r.id}',renderRisk)" title="ลบรายการ">🗑️</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// RECALL
+function renderRecall() {
+  document.getElementById('tbody-recall').innerHTML = DB.recall.map(r=>`
+    <tr>
+      <td><b>${r.id}</b></td>
+      <td>${r.product}</td>
+      <td>${r.batch}</td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.reason}</td>
+      <td>${r.classLevel}</td>
+      <td>${r.fdaNotified==='แจ้งแล้ว'?'<span class="badge badge-closed">แจ้งแล้ว</span>':'<span class="badge badge-open">ยังไม่แจ้ง</span>'}</td>
+      <td>${r.qty?.toLocaleString()||'-'} หน่วย</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="viewRecall('${r.id}')">ดูรายละเอียด</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('recall','${r.id}',renderRecall)" title="ลบรายการ">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+// AUDIT
+function renderAudit() {
+  document.getElementById('tbody-audit').innerHTML = DB.auditLog.map(a=>`
+    <tr>
+      <td style="white-space:nowrap">${a.time}</td>
+      <td>${a.user}</td>
+      <td><span class="badge ${a.action==='CREATE'?'badge-closed':a.action==='UPDATE'?'badge-inprogress':'badge-open'}">${a.action}</span></td>
+      <td><b>${a.recordId}</b></td>
+      <td>${a.module}</td>
+      <td style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.oldVal}</td>
+      <td style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.newVal}</td>
+    </tr>`).join('');
+}
+
+// MASTER DATA - CRUD
+const MD_CONFIG = {
+  employees:  { icon:'👤', label:'พนักงาน',      containerId:'md-employees',  countId:'count-employees' },
+  departments:{ icon:'🏭', label:'แผนก',          containerId:'md-depts',       countId:'count-departments' },
+  products:   { icon:'💊', label:'ผลิตภัณฑ์',    containerId:'md-products',    countId:'count-products' },
+  equipment:  { icon:'⚗️', label:'เครื่องมือ/ระบบ', containerId:'md-equipment', countId:'count-equipment' },
+};
+
+function renderMasterData() {
+  Object.keys(MD_CONFIG).forEach(cat => renderMdCategory(cat));
+}
+
+function renderMdCategory(cat) {
+  const cfg = MD_CONFIG[cat];
+  const items = DB.masterData[cat] || [];
+  const container = document.getElementById(cfg.containerId);
+  const countEl = document.getElementById(cfg.countId);
+  if (countEl) countEl.textContent = `${items.length} รายการ`;
+  if (!container) return;
+
+  if (items.length === 0) {
+    container.innerHTML = `<div class="md-empty">ยังไม่มีรายการ — เพิ่มรายการแรกได้เลย</div>`;
+    return;
+  }
+
+  container.innerHTML = items.map((item, idx) => `
+    <div class="md-item" id="md-item-${cat}-${idx}">
+      <span class="md-item-icon">${cfg.icon}</span>
+      <span class="md-item-text">${escHtml(item)}</span>
+      <div class="md-actions">
+        <button class="btn btn-secondary btn-sm" title="แก้ไข" onclick="mdOpenEdit('${cat}',${idx})">✏️</button>
+        <button class="btn btn-sm" style="background:#fee2e2;color:var(--danger);border:1px solid #fecaca" title="ลบ" onclick="mdDelete('${cat}',${idx})">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+// ---- Add ----
+function mdAdd(cat) {
+  const inp = document.getElementById(`inp-${cat}`);
+  const val = inp.value.trim();
+  if (!val) { inp.focus(); return; }
+  if (DB.masterData[cat].includes(val)) {
+    alert(`"${val}" มีอยู่แล้วในรายการ`);
+    inp.focus(); inp.select(); return;
+  }
+  DB.masterData[cat].push(val);
+  addAuditLog('CREATE', `MD:${cat}`, 'Master Data', '-', val);
+  inp.value = '';
+  renderMdCategory(cat);
+  syncMasterDataToSheets(cat);
+}
+
+// ---- Edit Modal ----
+function mdOpenEdit(cat, idx) {
+  const cfg = MD_CONFIG[cat];
+  const item = DB.masterData[cat][idx];
+  document.getElementById('md-edit-title').textContent = `✏️ แก้ไข${cfg.label}`;
+  document.getElementById('md-edit-label').textContent = cfg.label;
+  document.getElementById('md-edit-input').value = item;
+  document.getElementById('md-edit-category').value = cat;
+  document.getElementById('md-edit-index').value = idx;
+  openModal('modal-md-edit');
+  setTimeout(()=>{ document.getElementById('md-edit-input').select(); }, 100);
+}
+
+function mdSaveEdit() {
+  const cat = document.getElementById('md-edit-category').value;
+  const idx = parseInt(document.getElementById('md-edit-index').value);
+  const newVal = document.getElementById('md-edit-input').value.trim();
+  if (!newVal) { alert('กรุณากรอกชื่อ'); return; }
+  const oldVal = DB.masterData[cat][idx];
+  if (oldVal === newVal) { closeModal('modal-md-edit'); return; }
+  if (DB.masterData[cat].includes(newVal)) {
+    alert(`"${newVal}" มีอยู่แล้วในรายการ`); return;
+  }
+  DB.masterData[cat][idx] = newVal;
+  addAuditLog('UPDATE', `MD:${cat}[${idx}]`, 'Master Data', oldVal, newVal);
+  closeModal('modal-md-edit');
+  renderMdCategory(cat);
+  syncMasterDataToSheets(cat);
+}
+
+// ---- Delete ----
+function mdDelete(cat, idx) {
+  const item = DB.masterData[cat][idx];
+  if (!confirm(`ลบ "${item}" ออกจากรายการ?\n\nรายการที่เลือกใช้ชื่อนี้อยู่จะไม่ถูกเปลี่ยน`)) return;
+  DB.masterData[cat].splice(idx, 1);
+  addAuditLog('DELETE', `MD:${cat}[${idx}]`, 'Master Data', item, '-');
+  renderMdCategory(cat);
+  syncMasterDataToSheets(cat);
+}
+
+// ---- Sync ----
+async function syncMasterDataToSheets(cat) {
+  // Alias → calls Supabase saveMasterData
+  await saveMasterData(cat);
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===================== MODALS =====================
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+  populateDropdowns(id);
+  // ใส่ auto-suggest ID ทุกครั้งที่เปิด modal (แต่ให้แก้ไขได้)
+  const idMap = {
+    'modal-event':   ['f-ev-id',   'QE',   DB.events],
+    'modal-capa':    ['f-capa-id', 'CAPA', DB.capa],
+    'modal-cc':      ['f-cc-id',   'CC',   DB.changeControl],
+    'modal-equip':   ['f-eq-id',   'EQ',   DB.equipment],
+    'modal-recall':  ['f-rc-id',   'RC',   DB.recall],
+    'modal-risk':    ['f-rs-id',   'RISK', DB.risk],
+  };
+  if (idMap[id]) {
+    const [fieldId, prefix, arr] = idMap[id];
+    const el = document.getElementById(fieldId);
+    if (el && !el.value) { el.value = genId(prefix, arr); el.select(); }
+  }
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  // Reset ID field เพื่อให้ auto-suggest ใหม่ครั้งถัดไป
+  const idFields = {'modal-event':'f-ev-id','modal-capa':'f-capa-id','modal-cc':'f-cc-id','modal-equip':'f-eq-id','modal-recall':'f-rc-id','modal-risk':'f-rs-id'};
+  const fId = idFields[id];
+  if (fId) { const el = document.getElementById(fId); if(el) el.value = ''; }
+  // Reset S/O/D selects
+  if (id === 'modal-risk') {
+    ['f-rs-s','f-rs-o','f-rs-d'].forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
+    const rpnEl = document.getElementById('f-rs-rpn'); if(rpnEl) rpnEl.value='';
+    const hint = document.getElementById('rpn-level-hint'); if(hint) hint.textContent='';
+  }
+}
+
+function populateDropdowns(modalId) {
+  const emps = DB.masterData.employees;
+  const depts = DB.masterData.departments;
+  const prods = DB.masterData.products;
+  const fills = {
+    'f-ev-reporter': emps, 'f-ev-dept': depts, 'f-ev-product': prods,
+    'f-capa-owner': emps, 'f-cc-requester': emps, 'f-cc-approver': emps,
+    'f-eq-dept': depts, 'f-eq-owner': emps,
+    'f-rc-product': prods, 'f-rs-owner': emps
+  };
+  for (const [id, opts] of Object.entries(fills)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const curr = el.value;
+    el.innerHTML = (id.includes('product')||id.includes('ref')||id.includes('approver'))?'<option value="">-- ไม่ระบุ --</option>':'';
+    opts.forEach(o => { el.innerHTML += `<option>${o}</option>`; });
+    if (curr) el.value = curr;
+  }
+  // Event refs for CAPA
+  const capaRef = document.getElementById('f-capa-ref');
+  if (capaRef) { capaRef.innerHTML = '<option value="">-- ไม่มี --</option>'; DB.events.forEach(e=>{ capaRef.innerHTML += `<option>${e.id}</option>`; }); }
+  // CAPA refs for CC
+  const ccRef = document.getElementById('f-cc-ref');
+  if (ccRef) { ccRef.innerHTML = '<option value="">-- ไม่มี --</option>'; DB.capa.forEach(c=>{ ccRef.innerHTML += `<option>${c.id}</option>`; }); }
+}
+
+// ===================== SAVE FUNCTIONS =====================
+function genId(prefix, arr) {
+  const yr = new Date().getFullYear().toString().slice(-4);
+  const num = String(arr.length+1).padStart(3,'0');
+  return `${prefix}-${yr}-${num}`;
+}
+
+// ใช้ ID ที่พิมพ์เอง ถ้าไม่มีให้ auto-generate และ validate ไม่ซ้ำ
+function resolveId(fieldId, prefix, existingArr) {
+  const typed = document.getElementById(fieldId)?.value.trim().toUpperCase();
+  let id = typed || genId(prefix, existingArr);
+  // ถ้าซ้ำให้ต่อท้าย -A, -B, ...
+  if (existingArr.find(r => r.id === id)) {
+    const suffixes = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    for (const s of suffixes) {
+      const candidate = `${id}-${s}`;
+      if (!existingArr.find(r => r.id === candidate)) { id = candidate; break; }
+    }
+    alert(`⚠️ รหัส "${typed}" มีอยู่แล้ว ระบบปรับเป็น "${id}" ให้อัตโนมัติ`);
+  }
+  return id;
+}
+
+function saveEvent() {
+  const e = {
+    id: resolveId('f-ev-id', 'QE', DB.events),
+    type: document.getElementById('f-ev-type').value,
+    date: document.getElementById('f-ev-date').value,
+    reporter: document.getElementById('f-ev-reporter').value,
+    dept: document.getElementById('f-ev-dept').value,
+    product: document.getElementById('f-ev-product').value,
+    batch: document.getElementById('f-ev-batch').value,
+    risk: document.getElementById('f-ev-risk').value,
+    desc: document.getElementById('f-ev-desc').value,
+    action: document.getElementById('f-ev-action').value,
+    status: document.getElementById('f-ev-status').value,
+    needCapa: document.getElementById('f-ev-need-capa').value,
+  };
+  if (!e.date || !e.desc) { alert('กรุณากรอกข้อมูลที่จำเป็น'); return; }
+  DB.events.unshift(e);
+  addAuditLog('CREATE', e.id, 'Quality Events', '-', `Status: ${e.status}`);
+  closeModal('modal-event');
+  renderEvents();
+  syncToSheets('Quality_Events', e);
+  renderDashboard();
+}
+
+function saveCAPA() {
+  const c = {
+    id: resolveId('f-capa-id', 'CAPA', DB.capa),
+    refEvent: document.getElementById('f-capa-ref').value,
+    rootCause: document.getElementById('f-capa-root').value,
+    correction: document.getElementById('f-capa-immediate').value,
+    corrective: document.getElementById('f-capa-corr').value,
+    preventive: document.getElementById('f-capa-prev').value,
+    owner: document.getElementById('f-capa-owner').value,
+    due: document.getElementById('f-capa-due').value,
+    ecDate: document.getElementById('f-capa-ec-date').value,
+    status: document.getElementById('f-capa-status').value,
+  };
+  DB.capa.unshift(c);
+  addAuditLog('CREATE', c.id, 'CAPA', '-', `Status: ${c.status}`);
+  closeModal('modal-capa');
+  renderCapa();
+  syncToSheets('CAPA', c);
+}
+
+function saveCC() {
+  const c = {
+    id: resolveId('f-cc-id', 'CC', DB.changeControl),
+    refCapa: document.getElementById('f-cc-ref').value,
+    title: document.getElementById('f-cc-title').value,
+    desc: document.getElementById('f-cc-desc').value,
+    impact: document.getElementById('f-cc-impact').value,
+    requester: document.getElementById('f-cc-requester').value,
+    date: document.getElementById('f-cc-date').value,
+    status: document.getElementById('f-cc-status').value,
+    approver: document.getElementById('f-cc-approver').value,
+  };
+  DB.changeControl.unshift(c);
+  addAuditLog('CREATE', c.id, 'Change Control', '-', `Status: ${c.status}`);
+  closeModal('modal-cc');
+  renderCC();
+  syncToSheets('Change_Control', c);
+}
+
+function saveEquip() {
+  const e = {
+    id: resolveId('f-eq-id', 'EQ', DB.equipment),
+    type: document.getElementById('f-eq-type').value,
+    name: document.getElementById('f-eq-name').value,
+    dept: document.getElementById('f-eq-dept').value,
+    owner: document.getElementById('f-eq-owner').value,
+    lastDone: document.getElementById('f-eq-last').value,
+    nextDue: document.getElementById('f-eq-next').value,
+    freq: document.getElementById('f-eq-freq').value,
+    status: document.getElementById('f-eq-status').value,
+    note: document.getElementById('f-eq-note').value,
+  };
+  DB.equipment.unshift(e);
+  addAuditLog('CREATE', e.id, 'Equipment', '-', `Next Due: ${e.nextDue}`);
+  closeModal('modal-equip');
+  renderEquip();
+  syncToSheets('Equipment_Validation', e);
+}
+
+function saveRecall() {
+  const r = {
+    id: resolveId('f-rc-id', 'RC', DB.recall),
+    product: document.getElementById('f-rc-product').value,
+    batch: document.getElementById('f-rc-batch').value,
+    reason: document.getElementById('f-rc-reason').value,
+    classLevel: document.getElementById('f-rc-class').value,
+    fdaNotified: document.getElementById('f-rc-fda').value,
+    fdaDate: document.getElementById('f-rc-fda-date').value,
+    qty: parseInt(document.getElementById('f-rc-qty').value)||0,
+    status: document.getElementById('f-rc-status').value,
+  };
+  DB.recall.unshift(r);
+  addAuditLog('CREATE', r.id, 'Drug Recall', '-', `Status: ${r.status}`);
+  closeModal('modal-recall');
+  renderRecall();
+  syncToSheets('Drug_Recall', r);
+}
+
+function saveRisk() {
+  const sVal = document.getElementById('f-rs-s').value;
+  const oVal = document.getElementById('f-rs-o').value;
+  const dVal = document.getElementById('f-rs-d').value;
+  if (!sVal || !oVal || !dVal) { alert('กรุณาเลือกค่า S, O และ D ให้ครบ'); return; }
+  const r = {
+    id: resolveId('f-rs-id', 'RISK', DB.risk),
+    process: document.getElementById('f-rs-process').value,
+    hazard: document.getElementById('f-rs-hazard').value,
+    s: parseInt(document.getElementById('f-rs-s').value)||0,
+    o: parseInt(document.getElementById('f-rs-o').value)||0,
+    d: parseInt(document.getElementById('f-rs-d').value)||0,
+    rpn: parseInt(document.getElementById('f-rs-rpn').value)||0,
+    mitigation: document.getElementById('f-rs-mitigation').value,
+    owner: document.getElementById('f-rs-owner').value,
+    status: document.getElementById('f-rs-status').value,
+  };
+  DB.risk.unshift(r);
+  addAuditLog('CREATE', r.id, 'Risk Register', '-', `RPN: ${r.rpn}`);
+  closeModal('modal-risk');
+  renderRisk();
+  syncToSheets('Risk_Register', r);
+}
+
+function calcRPN() {
+  const s = parseInt(document.getElementById('f-rs-s').value)||0;
+  const o = parseInt(document.getElementById('f-rs-o').value)||0;
+  const d = parseInt(document.getElementById('f-rs-d').value)||0;
+  const rpn = s*o*d;
+  const el = document.getElementById('f-rs-rpn');
+  const hint = document.getElementById('rpn-level-hint');
+  el.value = rpn || '';
+  if (rpn === 0) { el.style.color='var(--text-light)'; if(hint) hint.textContent=''; return; }
+  const level = getRpnLevel(rpn);
+  el.style.color = level==='High'?'var(--danger)':level==='Medium'?'var(--warning)':'var(--success)';
+  if (hint) {
+    hint.textContent = level==='High'?'🔴 HIGH ≥97':level==='Medium'?'🟡 MEDIUM 33-96':'🟢 LOW ≤32';
+    hint.style.color = level==='High'?'var(--danger)':level==='Medium'?'var(--warning)':'var(--success)';
+  }
+}
+
+// ===================== VIEW DETAILS =====================
+function viewEvent(id) {
+  const e = DB.events.find(x=>x.id===id); if(!e) return;
+  const linkedCapa = DB.capa.filter(c=>c.refEvent===id);
+  document.getElementById('detail-title').textContent = `📋 ${e.id} - ${e.type}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="form-grid">
+      <div><b>ประเภท:</b> ${e.type}</div><div><b>วันที่:</b> ${e.date}</div>
+      <div><b>ผู้แจ้ง:</b> ${e.reporter}</div><div><b>แผนก:</b> ${e.dept}</div>
+      <div><b>ผลิตภัณฑ์:</b> ${e.product||'-'}</div><div><b>Batch:</b> ${e.batch||'-'}</div>
+      <div><b>ระดับความเสี่ยง:</b> ${riskBadge(e.risk)}</div><div><b>สถานะ:</b> ${statusBadge(e.status)}</div>
+      <div class="form-full"><b>รายละเอียด:</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${e.desc}</p></div>
+      <div class="form-full"><b>การดำเนินการเบื้องต้น:</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${e.action||'-'}</p></div>
+      ${linkedCapa.length?`<div class="form-full"><b>CAPA ที่เชื่อมโยง:</b>${linkedCapa.map(c=>`<div style="padding:8px;margin-top:6px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0">${c.id} - ${statusBadge(c.status)}</div>`).join('')}</div>`:''}
+    </div>`;
+  document.getElementById('detail-footer').innerHTML = `
+    <button class="btn btn-secondary" onclick="closeModal('modal-detail')">ปิด</button>
+    ${e.needCapa==='ใช่'&&!linkedCapa.length?`<button class="btn btn-primary" onclick="closeModal('modal-detail');createCapaFromEvent('${id}')">+ สร้าง CAPA</button>`:''}
+  `;
+  openModal('modal-detail');
+}
+
+function viewCapa(id) {
+  const c = DB.capa.find(x=>x.id===id); if(!c) return;
+  document.getElementById('detail-title').textContent = `🔧 ${c.id}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="form-grid">
+      <div><b>อ้างอิง Event:</b> <a href="#" onclick="closeModal('modal-detail');viewEvent('${c.refEvent}')" style="color:var(--primary-light)">${c.refEvent}</a></div>
+      <div><b>สถานะ:</b> ${statusBadge(c.status)}</div>
+      <div><b>ผู้รับผิดชอบ:</b> ${c.owner}</div>
+      <div><b>กำหนดเสร็จ:</b> <span style="color:${new Date(c.due)<new Date()&&c.status!=='Closed'?'var(--danger)':'inherit'}">${c.due}</span></div>
+      <div class="form-full"><b>สาเหตุรากเหง้า (Root Cause):</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${c.rootCause}</p></div>
+      ${c.correction?`<div class="form-full"><b>การแก้ไขเฉพาะหน้า (Correction):</b><p style="margin-top:6px;padding:10px;background:#fff7ed;border-left:3px solid var(--warning);border-radius:6px">${c.correction}</p></div>`:''}
+      <div class="form-full"><b>การแก้ไข (Corrective Action):</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${c.corrective}</p></div>
+      <div class="form-full"><b>การป้องกัน (Preventive Action):</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${c.preventive||'-'}</p></div>
+      <div><b>วันติดตามผล:</b> ${c.ecDate||'-'}</div>
+    </div>`;
+  document.getElementById('detail-footer').innerHTML = `<button class="btn btn-secondary" onclick="closeModal('modal-detail')">ปิด</button>`;
+  openModal('modal-detail');
+}
+
+function viewCC(id) {
+  const c = DB.changeControl.find(x=>x.id===id); if(!c) return;
+  document.getElementById('detail-title').textContent = `🔄 ${c.id}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="form-grid">
+      <div class="form-full"><b>หัวข้อ:</b> <span style="font-size:15px;font-weight:600">${c.title}</span></div>
+      <div><b>อ้างอิง CAPA:</b> ${c.refCapa||'-'}</div><div><b>สถานะ:</b> ${statusBadge(c.status)}</div>
+      <div><b>ผู้ขอ:</b> ${c.requester}</div><div><b>วันที่:</b> ${c.date}</div>
+      <div class="form-full"><b>รายละเอียด:</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${c.desc}</p></div>
+      <div class="form-full"><b>การประเมินผลกระทบ:</b><p style="margin-top:6px;padding:10px;background:#fff7ed;border-radius:6px">${c.impact}</p></div>
+      <div><b>ผู้อนุมัติ QA:</b> ${c.approver||'รอการอนุมัติ'}</div>
+    </div>`;
+  document.getElementById('detail-footer').innerHTML = `<button class="btn btn-secondary" onclick="closeModal('modal-detail')">ปิด</button>`;
+  openModal('modal-detail');
+}
+
+// ===================== QUICK CREATE =====================
+function createCapaFromEvent(eventId) {
+  showSection('capa');
+  setTimeout(()=>{
+    openModal('modal-capa');
+    const ref = document.getElementById('f-capa-ref');
+    if(ref) { ref.value = eventId; }
+  },100);
+}
+
+function createCCFromCapa(capaId) {
+  showSection('changecontrol');
+  setTimeout(()=>{
+    openModal('modal-cc');
+    const ref = document.getElementById('f-cc-ref');
+    if(ref) ref.value = capaId;
+  },100);
+}
+
+// ===================== AUDIT LOG =====================
+function addAuditLog(action, recordId, module, oldVal, newVal) {
+  const now = new Date();
+  const ts = now.toISOString().replace('T',' ').substring(0,19);
+  DB.auditLog.unshift({time:ts, user:'current.user@lerdsing.com', action, recordId, module, oldVal, newVal});
+}
+
+// ===================== SUPABASE SYNC =====================
+function saveConfig() {
+  SUPABASE_URL = document.getElementById('supabase-url').value.trim();
+  SUPABASE_ANON_KEY = document.getElementById('supabase-anon-key').value.trim();
+  CLAUDE_API_KEY = document.getElementById('claude-api-key').value.trim();
+  if (SUPABASE_URL) localStorage.setItem('qms_supabase_url', SUPABASE_URL);
+  if (SUPABASE_ANON_KEY) localStorage.setItem('qms_supabase_anon_key', SUPABASE_ANON_KEY);
+  if (CLAUDE_API_KEY) localStorage.setItem('qms_claude_api_key', CLAUDE_API_KEY);
+  _supabase = null; // reset client so it re-initialises with new credentials
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    document.getElementById('sync-dot').classList.add('connected');
+    document.getElementById('sync-text').textContent = 'เชื่อมต่อแล้ว';
+    syncData();
+  }
+  alert('บันทึกการตั้งค่าแล้ว');
+}
+
+async function syncData() {
+  const sb = getSupabase();
+  if (!sb) { alert('กรุณาใส่ Supabase URL และ Anon Key ก่อน'); return; }
+  document.getElementById('sync-text').textContent = 'กำลัง Sync...';
+  try {
+    // Load all tables in parallel
+    const [evR, capaR, ccR, eqR, riskR, rcR, logR, mdR] = await Promise.all([
+      sb.from('quality_events').select('*').order('created_at', {ascending:false}),
+      sb.from('capa').select('*').order('created_at', {ascending:false}),
+      sb.from('change_control').select('*').order('created_at', {ascending:false}),
+      sb.from('equipment_validation').select('*').order('created_at', {ascending:false}),
+      sb.from('risk_register').select('*').order('created_at', {ascending:false}),
+      sb.from('drug_recall').select('*').order('created_at', {ascending:false}),
+      sb.from('audit_log').select('*').order('created_at', {ascending:false}).limit(500),
+      sb.from('master_data').select('*'),
+    ]);
+    // Map snake_case columns back to camelCase used by DB object
+    if (evR.data) DB.events = evR.data.map(r => ({
+      id:r.id, type:r.type, date:r.date, reporter:r.reporter, dept:r.dept,
+      product:r.product, batch:r.batch, risk:r.risk, desc:r.description,
+      action:r.action, status:r.status, needCapa:r.need_capa
+    }));
+    if (capaR.data) DB.capa = capaR.data.map(r => ({
+      id:r.id, refEvent:r.ref_event, rootCause:r.root_cause,
+      correction:r.correction, corrective:r.corrective, preventive:r.preventive,
+      owner:r.owner, due:r.due, ecDate:r.ec_date, status:r.status
+    }));
+    if (ccR.data) DB.changeControl = ccR.data.map(r => ({
+      id:r.id, refCapa:r.ref_capa, title:r.title, desc:r.description,
+      impact:r.impact, requester:r.requester, date:r.date,
+      status:r.status, approver:r.approver
+    }));
+    if (eqR.data) DB.equipment = eqR.data.map(r => ({
+      id:r.id, type:r.type, name:r.name, dept:r.dept, owner:r.owner,
+      lastDone:r.last_done, nextDue:r.next_due, freq:r.freq,
+      status:r.status, note:r.note
+    }));
+    if (riskR.data) DB.risk = riskR.data.map(r => ({
+      id:r.id, process:r.process, hazard:r.hazard,
+      s:r.s, o:r.o, d:r.d, rpn:r.rpn,
+      mitigation:r.mitigation, owner:r.owner, status:r.status
+    }));
+    if (rcR.data) DB.recall = rcR.data.map(r => ({
+      id:r.id, product:r.product, batch:r.batch, reason:r.reason,
+      classLevel:r.class_level, fdaNotified:r.fda_notified,
+      fdaDate:r.fda_date, qty:r.qty, status:r.status
+    }));
+    if (logR.data) DB.auditLog = logR.data.map(r => ({
+      time:r.time, user:r.username, action:r.action,
+      recordId:r.record_id, module:r.module, oldVal:r.old_val, newVal:r.new_val
+    }));
+    // Restore master data
+    if (mdR.data) {
+      mdR.data.forEach(row => {
+        if (DB.masterData[row.key] !== undefined) DB.masterData[row.key] = row.value;
+      });
+      populateDropdowns();
+    }
+    document.getElementById('sync-dot').classList.add('connected');
+    document.getElementById('sync-text').textContent = 'Sync ' + new Date().toLocaleTimeString('th-TH');
+    renderCurrentSection();
+    renderDashboard();
+  } catch(err) {
+    document.getElementById('sync-text').textContent = 'Sync ล้มเหลว';
+    console.error('syncData error:', err);
+  }
+}
+
+// Table and column mapping for each DB array
+const TABLE_MAP = {
+  events: { table:'quality_events', toRow: r => ({
+    id:r.id, type:r.type, date:r.date||null, reporter:r.reporter, dept:r.dept,
+    product:r.product||null, batch:r.batch||null, risk:r.risk, description:r.desc,
+    action:r.action||null, status:r.status, need_capa:r.needCapa
+  })},
+  capa: { table:'capa', toRow: r => ({
+    id:r.id, ref_event:r.refEvent||null, root_cause:r.rootCause,
+    correction:r.correction||null, corrective:r.corrective,
+    preventive:r.preventive||null, owner:r.owner, due:r.due||null,
+    ec_date:r.ecDate||null, status:r.status
+  })},
+  changeControl: { table:'change_control', toRow: r => ({
+    id:r.id, ref_capa:r.refCapa||null, title:r.title, description:r.desc,
+    impact:r.impact||null, requester:r.requester, date:r.date||null,
+    status:r.status, approver:r.approver||null
+  })},
+  equipment: { table:'equipment_validation', toRow: r => ({
+    id:r.id, type:r.type, name:r.name, dept:r.dept||null, owner:r.owner||null,
+    last_done:r.lastDone||null, next_due:r.nextDue||null, freq:r.freq||null,
+    status:r.status, note:r.note||null
+  })},
+  risk: { table:'risk_register', toRow: r => ({
+    id:r.id, process:r.process, hazard:r.hazard,
+    s:r.s||null, o:r.o||null, d:r.d||null, rpn:r.rpn||null,
+    mitigation:r.mitigation||null, owner:r.owner||null, status:r.status
+  })},
+  recall: { table:'drug_recall', toRow: r => ({
+    id:r.id, product:r.product, batch:r.batch, reason:r.reason,
+    class_level:r.classLevel||null, fda_notified:r.fdaNotified||null,
+    fda_date:r.fdaDate||null, qty:r.qty||0, status:r.status
+  })},
+};
+
+async function syncToSheets(arrKey, record) {
+  // arrKey = e.g. 'events', 'capa' — same key used in DB object
+  const sb = getSupabase();
+  if (!sb) return;
+  const map = TABLE_MAP[arrKey];
+  if (!map) return;
+  try {
+    const row = map.toRow(record);
+    const { error } = await sb.from(map.table).upsert(row, { onConflict: 'id' });
+    if (error) console.warn('Supabase upsert error:', error.message);
+  } catch(e) { console.warn('syncToSheets error:', e); }
+}
+
+async function syncDeleteToSupabase(arrKey, id) {
+  const sb = getSupabase();
+  if (!sb) return;
+  const map = TABLE_MAP[arrKey];
+  if (!map) return;
+  try {
+    const { error } = await sb.from(map.table).delete().eq('id', id);
+    if (error) console.warn('Supabase delete error:', error.message);
+  } catch(e) { console.warn('syncDelete error:', e); }
+}
+
+async function saveMasterData(category) {
+  const sb = getSupabase();
+  if (!sb) return;
+  try {
+    await sb.from('master_data').upsert({
+      key: category,
+      value: DB.masterData[category],
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'key' });
+  } catch(e) { console.warn('saveMasterData error:', e); }
+}
+
+async function saveAuditLog(entry) {
+  const sb = getSupabase();
+  if (!sb) return;
+  try {
+    await sb.from('audit_log').insert({
+      time: entry.time, username: entry.user, action: entry.action,
+      record_id: entry.recordId, module: entry.module,
+      old_val: entry.oldVal, new_val: entry.newVal
+    });
+  } catch(e) { console.warn('saveAuditLog error:', e); }
+}
+
+// ===================== INIT =====================
+function init() {
+  loadSampleData();
+  renderDashboard();
+
+  if (SUPABASE_URL) {
+    document.getElementById('supabase-url').value = SUPABASE_URL;
+  }
+  if (SUPABASE_ANON_KEY) {
+    document.getElementById('supabase-anon-key').value = SUPABASE_ANON_KEY;
+  }
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    document.getElementById('sync-dot').classList.add('connected');
+    document.getElementById('sync-text').textContent = 'เชื่อมต่อแล้ว';
+    syncData();
+  }
+
+  // Set today's date on date fields
+  const today = new Date().toISOString().split('T')[0];
+  ['f-ev-date','f-cc-date','f-rc-date'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.value = today;
+  });
+
+  // Close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(o=>{
+    o.addEventListener('click', e=>{ if(e.target===o) o.classList.remove('show'); });
+  });
+
+  // Enter key ใน modal-md-edit
+  document.getElementById('md-edit-input').addEventListener('keydown', e=>{
+    if (e.key==='Enter') mdSaveEdit();
+    if (e.key==='Escape') closeModal('modal-md-edit');
+  });
+
+  // Set saved Claude API Key
+  if (CLAUDE_API_KEY) document.getElementById('claude-api-key').value = CLAUDE_API_KEY;
+
+  // Setup drag-and-drop zone
+  setupDropZone();
+}
+
+// ==================== DELETE RECORD ====================
+function deleteRecord(arr, id, renderFn) {
+  const target = DB[arr].find(r => r.id === id);
+  if (!target) return;
+  if (!confirm(`⚠️ ยืนยันการลบ "${id}"?\n\nข้อมูลที่ลบแล้วไม่สามารถกู้คืนได้`)) return;
+  const snap = JSON.stringify(target).substring(0, 200);
+  DB[arr] = DB[arr].filter(r => r.id !== id);
+  const entry = {
+    time: new Date().toISOString().replace('T',' ').substring(0,19),
+    user:'current.user', action:'DELETE', recordId:id, module:arr, oldVal:snap, newVal:'DELETED'
+  };
+  DB.auditLog.unshift({...entry, recordId:id});
+  renderFn();
+  renderDashboard();
+  syncDeleteToSupabase(arr, id);
+  saveAuditLog(entry);
+}
+
+// ==================== VIEW DETAIL (Equipment & Recall) ====================
+function viewEquip(id) {
+  const e = DB.equipment.find(x=>x.id===id); if(!e) return;
+  document.getElementById('detail-title').textContent = `⚗️ ${e.id}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="form-grid">
+      <div><b>ประเภท:</b> ${e.type}</div>
+      <div><b>สถานะ:</b> ${statusBadge(e.status)}</div>
+      <div class="form-full"><b>ชื่อเครื่องมือ/กระบวนการ:</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px;font-weight:600">${e.name}</p></div>
+      <div><b>หน่วยงาน:</b> ${e.dept||'-'}</div>
+      <div><b>ผู้รับผิดชอบ:</b> ${e.owner||'-'}</div>
+      <div><b>วันที่ทำล่าสุด:</b> ${e.lastDone||'-'}</div>
+      <div><b>วันที่ต้องทำถัดไป:</b> <span style="color:${e.status==='Overdue'?'var(--danger)':'inherit'};font-weight:600">${e.nextDue}${e.status==='Overdue'?' 🔴':''}</span></div>
+      <div><b>ความถี่:</b> ${e.freq||'-'}</div>
+      ${e.note?`<div class="form-full"><b>หมายเหตุ:</b><p style="margin-top:6px;padding:10px;background:#f8fafc;border-radius:6px">${e.note}</p></div>`:''}
+    </div>`;
+  document.getElementById('detail-footer').innerHTML = `<button class="btn btn-secondary" onclick="closeModal('modal-detail')">ปิด</button>`;
+  openModal('modal-detail');
+}
+
+function viewRecall(id) {
+  const r = DB.recall.find(x=>x.id===id); if(!r) return;
+  document.getElementById('detail-title').textContent = `🚨 ${r.id}`;
+  document.getElementById('detail-body').innerHTML = `
+    <div class="form-grid">
+      <div><b>ผลิตภัณฑ์:</b> ${r.product}</div>
+      <div><b>Batch No.:</b> <code style="font-size:14px;font-weight:700">${r.batch}</code></div>
+      <div><b>ระดับ:</b> ${r.classLevel}</div>
+      <div><b>สถานะ:</b> ${statusBadge(r.status)}</div>
+      <div><b>วันที่เริ่ม:</b> ${r.date}</div>
+      <div><b>แจ้ง อย.:</b> ${r.fdaNotified==='แจ้งแล้ว'?'<span class="badge badge-closed">แจ้งแล้ว</span>':'<span class="badge badge-open">ยังไม่แจ้ง</span>'}</div>
+      <div><b>วันที่แจ้ง อย.:</b> ${r.fdaNotifyDate||'-'}</div>
+      <div><b>ปริมาณที่เรียกคืน:</b> ${r.qty?.toLocaleString()||'-'} หน่วย</div>
+      <div class="form-full"><b>สาเหตุ:</b><p style="margin-top:6px;padding:10px;background:#fff7ed;border-left:3px solid var(--danger);border-radius:6px">${r.reason}</p></div>
+    </div>`;
+  document.getElementById('detail-footer').innerHTML = `<button class="btn btn-secondary" onclick="closeModal('modal-detail')">ปิด</button>`;
+  openModal('modal-detail');
+}
+
+// ==================== DOCUMENT UPLOAD + AI AGENT ====================
+function openUploadModal() {
+  showUploadStep(1);
+  const inp = document.getElementById('upload-file-input');
+  if (inp) inp.value = '';
+  document.getElementById('upload-filename').textContent = '';
+  document.getElementById('upload-result').innerHTML = '';
+  openModal('modal-upload');
+}
+
+function showUploadStep(n) {
+  [1,2,3].forEach(i => {
+    document.getElementById('upload-step-'+i).style.display = i===n ? 'block' : 'none';
+  });
+}
+
+function setupDropZone() {
+  const zone = document.getElementById('drop-zone');
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) processUploadedFile(file);
+  });
+}
+
+async function processUploadedFile(file) {
+  if (!file || !file.name.match(/\.(docx|doc)$/i)) {
+    alert('รองรับเฉพาะไฟล์ .docx / .doc เท่านั้น'); return;
+  }
+  document.getElementById('upload-filename').textContent = '📄 ' + file.name;
+  showUploadStep(2);
+  document.getElementById('upload-status-text').textContent = 'กำลังอ่านเอกสาร...';
+  try {
+    const text = await extractDocText(file);
+    if (!text || text.trim().length < 10) throw new Error('ไม่พบเนื้อหาในเอกสาร กรุณาตรวจสอบไฟล์');
+    document.getElementById('upload-status-text').textContent = 'กำลังวิเคราะห์ด้วย AI...';
+    let result;
+    if (CLAUDE_API_KEY) {
+      result = await analyzeWithClaude(text);
+    } else {
+      // Short delay to show the "analyzing" step visually
+      await new Promise(r => setTimeout(r, 800));
+      result = classifyDocumentPattern(text);
+    }
+    showUploadStep(3);
+    showAnalysisResult(result, file.name);
+  } catch(err) {
+    showUploadStep(1);
+    alert('เกิดข้อผิดพลาด: ' + (err.message || err));
+  }
+}
+
+function extractDocText(file) {
+  return new Promise((resolve, reject) => {
+    if (typeof mammoth === 'undefined') {
+      reject(new Error('mammoth.js ยังโหลดไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่')); return;
+    }
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const res = await mammoth.extractRawText({ arrayBuffer: e.target.result });
+        resolve(res.value);
+      } catch(err) { reject(err); }
+    };
+    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ได้'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+async function analyzeWithClaude(text) {
+  try {
+    const resp = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.substring(0, 4000), apiKey: CLAUDE_API_KEY }),
+    });
+    if (!resp.ok) throw new Error('Server error ' + resp.status);
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    if (data.result && data.result.fields) {
+      data.result.fields = Object.fromEntries(
+        Object.entries(data.result.fields).filter(([,v]) => v !== null && v !== 'null' && v !== '')
+      );
+    }
+    return data.result || classifyDocumentPattern(text);
+  } catch(e) {
+    console.warn('Claude API failed, using pattern matching:', e);
+    return classifyDocumentPattern(text);
+  }
+}
+
+function classifyDocumentPattern(text) {
+  const t = text.toLowerCase();
+  let module = 'Quality Events';
+  let confidence = 0.55;
+  const scores = {
+    'Quality Events': 0, 'CAPA': 0, 'Change Control': 0,
+    'Equipment Validation': 0, 'Risk Register': 0, 'Drug Recall': 0
+  };
+
+  // Score each module by keyword matches
+  if (/\bcapa\b/.test(t)) scores['CAPA'] += 3;
+  if (/corrective.*preventive|preventive.*action/.test(t)) scores['CAPA'] += 2;
+  if (/root cause|สาเหตุรากเหง้า|5-why|fishbone/.test(t)) scores['CAPA'] += 2;
+  if (/immediate action|การแก้ไขเฉพาะหน้า/.test(t)) scores['CAPA'] += 1;
+
+  if (/change control|การควบคุมการเปลี่ยนแปลง/.test(t)) scores['Change Control'] += 3;
+  if (/\bcc[-\s]\d|\bchange request\b/.test(t)) scores['Change Control'] += 2;
+  if (/regulatory.*impact|validation.*impact|document.*impact/.test(t)) scores['Change Control'] += 1;
+
+  if (/drug recall|เรียกเก็บ(ยา|คืน)|product recall/.test(t)) scores['Drug Recall'] += 3;
+  if (/class i|class ii|class iii/.test(t)) scores['Drug Recall'] += 2;
+  if (/อย\.|fda.*notif|แจ้ง.*อย/.test(t)) scores['Drug Recall'] += 2;
+
+  if (/\bcalibration\b|สอบเทียบ/.test(t)) scores['Equipment Validation'] += 3;
+  if (/\bqualification\b|\biq\b|\boq\b|\bpq\b/.test(t)) scores['Equipment Validation'] += 3;
+  if (/\bvalidation\b|ทวนสอบ|process validation/.test(t)) scores['Equipment Validation'] += 2;
+  if (/next.*due|due.*date|calibration.*cert/.test(t)) scores['Equipment Validation'] += 1;
+
+  if (/\bfmea\b|\brpn\b/.test(t)) scores['Risk Register'] += 3;
+  if (/risk.*assessment|การประเมินความเสี่ยง/.test(t)) scores['Risk Register'] += 3;
+  if (/severity|occurrence|detection/.test(t)) scores['Risk Register'] += 2;
+  if (/mitigation|มาตรการลดความเสี่ยง/.test(t)) scores['Risk Register'] += 1;
+
+  if (/\bdeviation\b|เบี่ยงเบน/.test(t)) scores['Quality Events'] += 3;
+  if (/out.of.spec|oos\b/.test(t)) scores['Quality Events'] += 3;
+  if (/\bcomplaint\b|การร้องเรียน/.test(t)) scores['Quality Events'] += 2;
+  if (/\badr\b|adverse.*drug|ผลข้างเคียง/.test(t)) scores['Quality Events'] += 2;
+  if (/product.*return|การรับคืน/.test(t)) scores['Quality Events'] += 1;
+
+  const best = Object.entries(scores).sort((a,b)=>b[1]-a[1])[0];
+  module = best[0];
+  const totalScore = best[1];
+  confidence = totalScore >= 6 ? 0.90 : totalScore >= 4 ? 0.80 : totalScore >= 2 ? 0.68 : 0.52;
+
+  // ---- Extract fields common to all modules ----
+  const fields = {};
+  const lines = text.split('\n').filter(l => l.trim().length > 3);
+  if (lines[0]) fields.title = lines[0].trim().replace(/^#+\s*/, '').substring(0, 150);
+  if (lines.length > 1) fields.description = lines.slice(1, 6).join(' ').trim().substring(0, 300);
+
+  // Date
+  const dateM = text.match(/(\d{4}[-\/]\d{2}[-\/]\d{2})/);
+  if (dateM) fields.date = dateM[1].replace(/\//g, '-');
+
+  // Batch number
+  const batchM = text.match(/batch\s*(?:no\.?|number|#|:)?\s*([A-Z0-9\-]{3,15})/i)
+               || text.match(/(?:lot|serial)\s*(?:no\.?|#|:)?\s*([A-Z0-9\-]{3,15})/i);
+  if (batchM) fields.batch = batchM[1].trim();
+
+  // Product
+  const productM = text.match(/(?:product|ผลิตภัณฑ์|รายการยา|ชื่อยา)\s*[:\-]?\s*([^\n,;:]{4,60})/i);
+  if (productM) fields.product = productM[1].trim().replace(/\s+/g,' ');
+
+  // Owner / responsible person
+  const ownerM = text.match(/(?:prepared by|ผู้จัดทำ|ผู้รับผิดชอบ|responsible|owner|ผู้รายงาน)\s*[:\-]?\s*([^\n]{4,40})/i);
+  if (ownerM) fields.owner = ownerM[1].trim();
+
+  // Department
+  const deptM = text.match(/(?:department|แผนก|dept\.?)\s*[:\-]?\s*([^\n,;]{2,30})/i);
+  if (deptM) fields.dept = deptM[1].trim();
+
+  // ---- Module-specific extraction ----
+  if (module === 'Quality Events') {
+    // Event type
+    if (/deviation|เบี่ยงเบน/.test(t)) fields.eventType = 'Deviation';
+    else if (/out.of.spec|oos/.test(t)) fields.eventType = 'OOS';
+    else if (/complaint|ร้องเรียน/.test(t)) fields.eventType = 'Complaint';
+    else if (/return|รับคืน/.test(t)) fields.eventType = 'Return';
+    else if (/adr|adverse/.test(t)) fields.eventType = 'ADR';
+    // Risk level
+    if (/critical|วิกฤต/.test(t)) fields.riskLevel = 'Critical';
+    else if (/major|ร้ายแรง/.test(t)) fields.riskLevel = 'Major';
+    else if (/minor|เล็กน้อย/.test(t)) fields.riskLevel = 'Minor';
+    // Initial action
+    const actionM = text.match(/(?:immediate action|initial action|การดำเนินการ(?:เบื้องต้น|ทันที))\s*[:\-]?\s*([^\n]{5,150})/i);
+    if (actionM) fields.initialAction = actionM[1].trim();
+  }
+
+  if (module === 'CAPA') {
+    const rcM = text.match(/(?:root cause|สาเหตุรากเหง้า|สาเหตุ)\s*[:\-]?\s*([^\n]{10,250})/i);
+    if (rcM) fields.rootCause = rcM[1].trim();
+    const corrM = text.match(/(?:corrective action|การแก้ไข(?!\s*เฉพาะหน้า))\s*[:\-]?\s*([^\n]{10,250})/i);
+    if (corrM) fields.correctiveAction = corrM[1].trim();
+    const prevM = text.match(/(?:preventive action|การป้องกัน)\s*[:\-]?\s*([^\n]{10,250})/i);
+    if (prevM) fields.preventiveAction = prevM[1].trim();
+    const immM = text.match(/(?:correction|immediate action|การแก้ไขเฉพาะหน้า)\s*[:\-]?\s*([^\n]{10,200})/i);
+    if (immM) fields.correction = immM[1].trim();
+    const dueM = text.match(/(?:due date|กำหนดเสร็จ|complete by)\s*[:\-]?\s*(\d{4}[-\/]\d{2}[-\/]\d{2})/i);
+    if (dueM) fields.dueDate = dueM[1].replace(/\//g,'-');
+  }
+
+  if (module === 'Change Control') {
+    const changeM = text.match(/(?:change description|รายละเอียดการเปลี่ยนแปลง|change detail)\s*[:\-]?\s*([^\n]{10,200})/i);
+    if (changeM) fields.description = changeM[1].trim();
+    const impactM = text.match(/(?:impact|ผลกระทบ|assessment)\s*[:\-]?\s*([^\n]{10,250})/i);
+    if (impactM) fields.impact = impactM[1].trim();
+  }
+
+  if (module === 'Drug Recall') {
+    const classM = text.match(/class\s*(i{1,3}|1|2|3)\b/i);
+    if (classM) {
+      const c = classM[1].toUpperCase().replace('1','I').replace('2','II').replace('3','III');
+      fields.recallClass = `Class ${c}`;
+    }
+    const qtyM = text.match(/(?:quantity|จำนวน|ปริมาณ)\s*[:\-]?\s*(\d[\d,\.]+)/i);
+    if (qtyM) fields.quantity = qtyM[1].replace(/,/g,'');
+    const reasonM = text.match(/(?:reason|สาเหตุ|because)\s*[:\-]?\s*([^\n]{10,200})/i);
+    if (reasonM) fields.recallReason = reasonM[1].trim();
+  }
+
+  if (module === 'Equipment Validation') {
+    if (/calibration|สอบเทียบ/.test(t)) fields.equipType = 'Calibration';
+    else if (/qualification|iq|oq|pq/.test(t)) fields.equipType = 'Qualification (IQ/OQ/PQ)';
+    else if (/validation/.test(t)) fields.equipType = 'Validation';
+    const nameM = text.match(/(?:equipment|เครื่อง(?:มือ|จักร)|instrument|system)\s*(?:name|:)?\s*([^\n]{3,60})/i);
+    if (nameM) fields.equipName = nameM[1].trim();
+    const freqM = text.match(/(?:frequency|ความถี่|every|ทุก)\s*[:\-]?\s*([^\n]{3,40})/i);
+    if (freqM) fields.frequency = freqM[1].trim();
+  }
+
+  if (module === 'Risk Register') {
+    const processM = text.match(/(?:process|กระบวนการ|procedure)\s*[:\-]?\s*([^\n]{3,60})/i);
+    if (processM) fields.process = processM[1].trim();
+    const hazardM = text.match(/(?:hazard|risk|ความเสี่ยง|อันตราย)\s*[:\-]?\s*([^\n]{5,150})/i);
+    if (hazardM) fields.hazard = hazardM[1].trim();
+    const mitigM = text.match(/(?:mitigation|control|มาตรการ)\s*[:\-]?\s*([^\n]{5,150})/i);
+    if (mitigM) fields.mitigation = mitigM[1].trim();
+    const sM = text.match(/\bseverity\s*[:\=]?\s*([246])/i);
+    if (sM) fields.severity = sM[1];
+    const oM = text.match(/\boccurrence\s*[:\=]?\s*([246])/i);
+    if (oM) fields.occurrence = oM[1];
+    const dM = text.match(/\bdetection\s*[:\=]?\s*([246])/i);
+    if (dM) fields.detection = dM[1];
+  }
+
+  return { module, confidence, summary: `จำแนกเป็น "${module}" (Pattern Matching, score=${totalScore})`, fields, method: 'pattern' };
+}
+
+// Thai labels for extracted field keys
+const FIELD_LABELS = {
+  title:'หัวข้อ', description:'รายละเอียด', date:'วันที่', product:'ผลิตภัณฑ์', batch:'Batch No.',
+  owner:'ผู้รับผิดชอบ', dept:'แผนก', eventType:'ประเภทเหตุการณ์', riskLevel:'ระดับความเสี่ยง',
+  initialAction:'การดำเนินการเบื้องต้น', rootCause:'สาเหตุรากเหง้า', correction:'การแก้ไขเฉพาะหน้า',
+  correctiveAction:'การแก้ไข (CA)', preventiveAction:'การป้องกัน (PA)', dueDate:'กำหนดเสร็จ',
+  impact:'ผลกระทบ', recallReason:'สาเหตุการเรียกคืน', recallClass:'ระดับการเรียกคืน',
+  quantity:'ปริมาณ (หน่วย)', equipName:'ชื่อเครื่องมือ', equipType:'ประเภท', frequency:'ความถี่',
+  process:'กระบวนการ', hazard:'ความเสี่ยง/อันตราย', mitigation:'มาตรการลดความเสี่ยง',
+  severity:'S (Severity)', occurrence:'O (Occurrence)', detection:'D (Detection)'
+};
+
+function showAnalysisResult(result, filename) {
+  const confPct = Math.round((result.confidence || 0.5) * 100);
+  const confColor = confPct >= 80 ? 'var(--success)' : confPct >= 60 ? 'var(--warning)' : 'var(--danger)';
+  const confLabel = confPct >= 80 ? 'ความมั่นใจสูง' : confPct >= 60 ? 'ความมั่นใจปานกลาง' : 'ความมั่นใจต่ำ';
+  const icons = {
+    'Quality Events':'⚠️','CAPA':'🔧','Change Control':'🔄',
+    'Equipment Validation':'⚗️','Risk Register':'📋','Drug Recall':'🚨'
+  };
+
+  const entries = Object.entries(result.fields || {}).filter(([,v]) => v && String(v).trim());
+  const fieldsHtml = entries.map(([k,v]) =>
+    `<div class="ai-field-row">
+      <span class="ai-field-key">${FIELD_LABELS[k]||k}</span>
+      <span class="ai-field-val">${escHtml(String(v))}</span>
+    </div>`
+  ).join('');
+
+  document.getElementById('upload-result').innerHTML = `
+    <div class="ai-result-card">
+      <div class="ai-result-header">
+        <span style="font-size:26px">${icons[result.module]||'📄'}</span>
+        <div style="flex:1">
+          <div style="font-weight:700;font-size:15px">${result.module}</div>
+          <div style="font-size:11px;color:var(--text-light);margin-top:2px">${escHtml(filename||'')}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:700;color:${confColor};font-size:18px">${confPct}%</div>
+          <div style="font-size:10px;color:${confColor}">${confLabel}</div>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text-light);margin:8px 0 4px 0;padding:6px 8px;background:#f1f5f9;border-radius:6px">
+        ${escHtml(result.summary||'')}
+        ${result.method==='pattern'?' — <em style="color:var(--warning)">ตั้งค่า Claude API Key เพื่อผลลัพธ์ที่แม่นยำขึ้น</em>':'<span style="color:var(--success)"> ✓ Claude AI</span>'}
+      </p>
+      ${entries.length > 0
+        ? `<div class="ai-fields" style="max-height:220px;overflow-y:auto">${fieldsHtml}</div>`
+        : '<p style="font-size:12px;color:var(--text-light);text-align:center;padding:10px">ไม่พบข้อมูลเพิ่มเติม — ระบบจะเปิดฟอร์มเปล่าให้กรอกเอง</p>'}
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary" onclick="importAnalysisToForm(window._qmsUploadResult)">
+          📋 นำเข้าฟอร์ม${entries.length?` (${entries.length} ฟิลด์)`:''}
+        </button>
+        <button class="btn btn-secondary" onclick="showUploadStep(1)">🔄 อัปโหลดใหม่</button>
+        <button class="btn btn-secondary" onclick="closeModal('modal-upload')">ยกเลิก</button>
+      </div>
+    </div>`;
+  window._qmsUploadResult = result;
+}
+
+function importAnalysisToForm(result) {
+  closeModal('modal-upload');
+  const f = result.fields || {};
+  const sectionMap = {
+    'Quality Events':'events','CAPA':'capa','Change Control':'changecontrol',
+    'Equipment Validation':'equipment','Risk Register':'risk','Drug Recall':'drugrecall'
+  };
+  const modalMap = {
+    'events':'modal-event','capa':'modal-capa','changecontrol':'modal-cc',
+    'equipment':'modal-equip','risk':'modal-risk','drugrecall':'modal-recall'
+  };
+  const sec = sectionMap[result.module] || 'events';
+  showSection(sec);
+  setTimeout(() => {
+    openModal(modalMap[sec]);
+    setTimeout(() => {
+      // ---- Quality Events ----
+      if (sec === 'events') {
+        if (f.title)        setFieldVal('f-ev-title', f.title);
+        if (f.description)  setFieldVal('f-ev-desc', f.description);
+        if (f.date)         setFieldVal('f-ev-date', f.date);
+        if (f.batch)        setFieldVal('f-ev-batch', f.batch);
+        if (f.product)      setFieldOpt('f-ev-product', f.product);
+        if (f.eventType)    setFieldOpt('f-ev-type', f.eventType);
+        if (f.riskLevel)    setFieldOpt('f-ev-risk', f.riskLevel);
+        if (f.initialAction) setFieldVal('f-ev-action', f.initialAction);
+        if (f.owner)        setFieldOpt('f-ev-reporter', f.owner);
+        if (f.dept)         setFieldOpt('f-ev-dept', f.dept);
+      }
+      // ---- CAPA ----
+      else if (sec === 'capa') {
+        if (f.rootCause)        setFieldVal('f-capa-root', f.rootCause);
+        else if (f.description) setFieldVal('f-capa-root', f.description);
+        if (f.correction)       setFieldVal('f-capa-immediate', f.correction);
+        if (f.correctiveAction) setFieldVal('f-capa-corr', f.correctiveAction);
+        else if (f.description && !f.rootCause) setFieldVal('f-capa-corr', f.description);
+        if (f.preventiveAction) setFieldVal('f-capa-prev', f.preventiveAction);
+        if (f.owner)            setFieldOpt('f-capa-owner', f.owner);
+        if (f.dueDate)          setFieldVal('f-capa-due', f.dueDate);
+        else if (f.date)        setFieldVal('f-capa-due', f.date);
+      }
+      // ---- Change Control ----
+      else if (sec === 'changecontrol') {
+        if (f.title)       setFieldVal('f-cc-title', f.title);
+        if (f.description) setFieldVal('f-cc-desc', f.description);
+        if (f.impact)      setFieldVal('f-cc-impact', f.impact);
+        if (f.date)        setFieldVal('f-cc-date', f.date);
+        if (f.owner)       setFieldOpt('f-cc-requester', f.owner);
+      }
+      // ---- Drug Recall ----
+      else if (sec === 'drugrecall') {
+        if (f.product)      setFieldOpt('f-rc-product', f.product);
+        if (f.batch)        setFieldVal('f-rc-batch', f.batch);
+        if (f.recallReason) setFieldVal('f-rc-reason', f.recallReason);
+        else if (f.description) setFieldVal('f-rc-reason', f.description);
+        if (f.date)         setFieldVal('f-rc-date', f.date);
+        if (f.recallClass)  setFieldOpt('f-rc-class', f.recallClass);
+        if (f.quantity)     setFieldVal('f-rc-qty', f.quantity);
+      }
+      // ---- Equipment Validation ----
+      else if (sec === 'equipment') {
+        if (f.equipName)   setFieldVal('f-eq-name', f.equipName);
+        else if (f.title)  setFieldVal('f-eq-name', f.title);
+        if (f.equipType)   setFieldOpt('f-eq-type', f.equipType);
+        if (f.date)        setFieldVal('f-eq-next', f.date);
+        if (f.owner)       setFieldOpt('f-eq-owner', f.owner);
+        if (f.dept)        setFieldOpt('f-eq-dept', f.dept);
+        if (f.frequency)   setFieldOpt('f-eq-freq', f.frequency);
+      }
+      // ---- Risk Register ----
+      else if (sec === 'risk') {
+        if (f.hazard)     setFieldVal('f-rs-hazard', f.hazard);
+        else if (f.title) setFieldVal('f-rs-hazard', f.title);
+        if (f.process)    setFieldVal('f-rs-process', f.process);
+        if (f.mitigation) setFieldVal('f-rs-mitigation', f.mitigation);
+        if (f.owner)      setFieldOpt('f-rs-owner', f.owner);
+        // S/O/D scores — only valid values: 2, 4, 6
+        const validScore = v => ['2','4','6'].includes(String(v)) ? String(v) : null;
+        if (validScore(f.severity))  { setFieldVal('f-rs-s', validScore(f.severity)); calcRPN(); }
+        if (validScore(f.occurrence)){ setFieldVal('f-rs-o', validScore(f.occurrence)); calcRPN(); }
+        if (validScore(f.detection)) { setFieldVal('f-rs-d', validScore(f.detection)); calcRPN(); }
+        calcRPN();
+      }
+    }, 150);
+  }, 100);
+}
+
+function setFieldVal(id, v) { const el = document.getElementById(id); if (el && v) el.value = v; }
+function setFieldOpt(id, v) {
+  const el = document.getElementById(id); if (!el || !v) return;
+  const vl = v.toLowerCase();
+  for (const opt of el.options) {
+    if (opt.value.toLowerCase().includes(vl) || opt.text.toLowerCase().includes(vl)) {
+      el.value = opt.value; return;
+    }
+  }
+}
+
+init();
+</script>
+</body>
+</html>

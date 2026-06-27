@@ -1,0 +1,17 @@
+{
+  "name": "qms-lerdsing",
+  "version": "1.0.0",
+  "description": "QMS Web App - Lerd Singh Pharmaceutical",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "vercel": "^39.0.0"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}
